@@ -9,9 +9,22 @@ Mit dem User auf Deutsch sprechen, kurz und ohne Fachjargon. Oberfläche der App
 - Den Riot-Schlüssel nie einchecken, ausgeben oder in die App einbauen. Er liegt in `.env`.
 - Die App fragt nie nach dem Riot-Passwort.
 - Es gibt nur ein Repo: `shiraayuki/tear`. App, Mockup und Website (`website/`) liegen zusammen darin.
-- Das Repo kann öffentlich werden: nichts Privates einchecken.
+- Das Repo ist öffentlich: vor jedem Push auf Schlüssel, E-Mails und private Pfade prüfen.
+- Jeder Push auf `main`, der `website/` ändert, geht sofort online (<https://shiraayuki.github.io/tear/>). `website/riot.txt` ist Riots Prüfdatei, erst nach Rückfrage entfernen.
 - Commits mit der GitHub-noreply-Adresse, nicht mit einer privaten E-Mail.
 
-## Nächster Schritt
+## Stand 25.12.2026
 
-Die App mit Rust und Tauri 2 aufsetzen. Dem User wichtig: sehr schnell, wenig Arbeitsspeicher, Spieler-Statistiken sofort da.
+- Mockup und Website sind fertig, die App ist noch nicht angefangen.
+- Der persönliche Riot-Schlüssel ist da (20 Anfragen pro Sekunde, 100 in 2 Minuten). Er gilt nur für den User und Tests, nicht für eine öffentliche App.
+- Auto login und Auto accept erst veröffentlichen, wenn Riot zustimmt. Auto ban und Auto lock in sind gestrichen.
+
+## Reihenfolge
+
+1. Tauri 2 aufsetzen: Rahmen, eigene Titelleiste, Seitenleiste, Design aus dem Mockup.
+2. Profile mit echten Riot-Daten und lokalem Zwischenspeicher.
+3. Accounts mit LP-Verlauf, den die App selbst aufzeichnet.
+4. Game: Draft und Live über den League-Client.
+5. Account-Wechsel, Tray, Einstellungen kopieren, Updates.
+
+Dem User wichtig: sehr schnell, wenig Arbeitsspeicher, Spieler-Statistiken sofort da.
