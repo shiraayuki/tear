@@ -15,7 +15,9 @@ Mit dem User auf Deutsch sprechen, kurz und ohne Fachjargon. Oberfläche der App
 
 ## Stand 25.12.2026
 
-- Mockup und Website sind fertig, die App ist noch nicht angefangen.
+- Mockup und Website sind fertig. Die App in `app/` (Rust, Tauri 2, Svelte, SQLite) hat Schritt 1 und 2 erledigt.
+- `app/src/styles/mockup.css` ist eine Kopie von `mockup/src/app.css`. Bei Änderungen am Mockup-CSS mitziehen, eigene Ergänzungen nur in `app/src/styles/app.css`.
+- Riot-Zugriffe nur über das `DataSource`-Trait in `app/src-tauri/src/riot/`, damit später ein eigener Server dazwischen passt.
 - Der persönliche Riot-Schlüssel ist da (20 Anfragen pro Sekunde, 100 in 2 Minuten). Er gilt nur für den User und Tests, nicht für eine öffentliche App.
 - Auto login und Auto accept erst veröffentlichen, wenn Riot zustimmt. Auto ban und Auto lock in sind gestrichen.
 

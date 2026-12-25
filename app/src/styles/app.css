@@ -1,0 +1,13 @@
+/* Ergänzungen zum Mockup-CSS (mockup.css bleibt eine unveränderte Kopie von mockup/src/app.css) */
+@font-face{font-family:"Tear Title";font-weight:600 800;font-display:block;src:url(../fonts/a.woff2) format("woff2")}
+@font-face{font-family:"Tear Data";font-weight:400 700;font-display:block;src:url(../fonts/p.woff2) format("woff2")}
+
+/* Wie #app im Mockup */
+#root{display:contents}
+/* Leiste ohne Account: Titel links, wie im Mockup ohne Accounts */
+#bar .ttl{padding-left:16px;font-size:16px}
+/* Server-Auswahl in der Suche */
+.cmd .q .sel{height:30px;padding:0 30px 0 12px;background-position:right 9px center;flex:none}
+.cmd .err{padding:22px 12px;color:var(--loss)}
+/* Rang unter Namen im Scoreboard lädt nach */
+.sub:empty::before{content:"\00a0"}
