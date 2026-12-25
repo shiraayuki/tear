@@ -5,7 +5,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { S, DEV, go } from '../lib/store.svelte';
   import { api, errText, type CsPlayer, type LiveGame, type LiveStats, type Part, type Profile } from '../lib/api';
-  import { ch, champ, champName, champKey, emb, rank, rune, runeName, setup, shard, DD, ROLE_OF } from '../lib/parts';
+  import { ch, champ, champName, champKey, emb, rank, rune, runeName, setup, shard, spell, DD, ROLE_OF } from '../lib/parts';
   import { ic, role } from '../lib/icons';
   import { mmss, pct, kpt } from '../lib/fmt';
   import { meOf } from '../lib/stats';
@@ -191,7 +191,7 @@
           {#if page}{#if imported === sel}<span class="isact" role="status">{@html ic('check')}Imported</span>{:else}<button class="btn sm" onclick={importRunes}>Import</button>{/if}{/if}</div>
         {#if page}
           <div class="rn2"><ul><li>{@html rune(page.perks[0], 38)}<b class="cut">{runeName(page.perks[0])}</b></li>{#each page.perks.slice(1, 4) as x (x)}<li>{@html rune(x, 28)}<b class="cut">{runeName(x)}</b></li>{/each}</ul>
-            <ul>{#each page.perks.slice(4, 6) as x (x)}<li>{@html rune(x, 28)}<b class="cut">{runeName(x)}</b></li>{/each}<li class="shd2">{#each page.shards as x, i (i)}{@html shard(x, 28)}{/each}</li></ul></div>
+            <ul>{#each page.perks.slice(4, 6) as x (x)}<li>{@html rune(x, 28)}<b class="cut">{runeName(x)}</b></li>{/each}<li class="shd2">{#each page.shards as x, i (i)}{@html shard(x, 28)}{/each}</li><li class="shd2">{#each page.spells as x, i (i)}{@html spell(x, 28)}{/each}</li></ul></div>
         {:else}<p class="sub" style="margin-top:10px">No games with {sel ? champName(sel) : 'this champion'} yet</p>{/if}
       </section>
       <section class="panel tc" aria-label="Team check"><h3>Team check</h3><span class="muted">You</span><span class="muted">Enemy</span>
@@ -246,7 +246,7 @@
       {/each}
     </div>
   {:else}
-    <div class="page"><section class="panel empty">{@html ic('game')}<h2>In game</h2>{#if liveErr}<p>{liveErr}</p>{:else}<div class="row wrap" style="margin-top:8px"><span class="spin"></span></div>{/if}</section></div>
+    <div class="page"><section class="panel empty">{@html ic('game')}<h2>In game</h2><p>{liveErr ? `${liveErr}. Trying again soon.` : 'Waiting for the game data from Riot.'}</p><div class="row wrap" style="margin-top:8px"><span class="spin"></span></div></section></div>
   {/if}
 {:else}
   <div class="page"><section class="panel empty">{@html ic('game')}<h2>No game running</h2>

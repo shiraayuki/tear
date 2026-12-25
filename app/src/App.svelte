@@ -125,6 +125,7 @@
   let qBtn = $state<HTMLElement>();
   const qPos = $derived(quick && qBtn ? qBtn.getBoundingClientRect() : null);
   const meAcc = $derived(S.me ? accOf(S.me.puuid) : undefined);
+  $effect(() => { if (quick) tick().then(() => (document.querySelector('#pop [aria-checked=true], #pop button') as HTMLElement | null)?.focus()); });
   $effect(() => {
     const m = S.me;
     if (!m) { S.meIcon = 0; S.meRank = ''; return; }
@@ -207,7 +208,12 @@
 {#if S.palette}<Palette />{/if}
 <Dlg />
 {#if quick && qPos}
-  <div class="pop" id="pop" role="menu" style="left:{qPos.left}px;top:{qPos.bottom + 6}px;width:300px">
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="pop" id="pop" role="menu" tabindex="-1" style="left:{qPos.left}px;top:{qPos.bottom + 6}px;width:300px" onkeydown={(e) => {
+    const L = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button')], i = L.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length]?.focus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); quick = false; qBtn?.focus(); }
+  }}>
     {#each S.accounts as a (a.puuid)}
       {@const r = rank(a.ranks.find((x) => x.q === 'solo'))}
       <button class="mi" role="menuitemradio" aria-checked={isActive(a)} onclick={() => { quick = false; switchTo(a.puuid); }}>{@html av(a.icon, a.name, 30)}<span style="min-width:0">{a.name}<span class="faint">&nbsp;#{a.tag}</span><small>{a.expired || !a.login ? 'Login expired' : r.none ? 'Unranked' : `${r.t}, ${r.lp} LP`}</small></span>{#if isActive(a)}<span class="chk">{@html ic('check')}</span>{/if}</button>
@@ -218,4 +224,4 @@
     <button class="mi" role="menuitem" onclick={() => { quick = false; go('accounts'); }}>{@html ic('accounts')}<span>Manage accounts</span></button>
   </div>
 {/if}
-<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop,.acsw')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape') quick = false; }} />
+<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop,.acsw')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape' && quick) { quick = false; qBtn?.focus(); } }} />

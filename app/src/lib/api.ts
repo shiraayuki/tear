@@ -29,6 +29,8 @@ export type Me = { puuid: string; platform: string; name: string; tag: string; l
 export type Account = {
   puuid: string; platform: string; name: string; tag: string; expired: boolean; login: boolean;
   icon: number; level: number; ranks: Rank[]; solo: [number, number][]; flex: [number, number][]; lp: Record<string, number>;
+  /** Platzierungsspiele [gespielt, nötig], aus dem League-Client gemerkt */
+  prov: [number, number] | null;
 };
 export type RcState = { running: boolean; puuid?: string; name?: string; tag?: string; platform?: string; persist?: boolean; saved?: boolean };
 export type CsPlayer = { cell: number; champ: number; intent: number; pos: string; name?: string; tag?: string };

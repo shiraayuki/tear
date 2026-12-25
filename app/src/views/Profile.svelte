@@ -62,8 +62,9 @@
       painted(had ? (force ? 'profile_update_ms' : 'profile_refresh_ms') : 'profile_cold_ms', t0);
     } catch (e) {
       if (my !== token) return;
-      toast(errText(e));
+      // Ohne Profil steht der Fehler auf der Seite, sonst als Hinweis
       if (!had) err = errText(e);
+      else toast(errText(e));
     } finally {
       if (my === token) { busy = false; loading = null; }
     }

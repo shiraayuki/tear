@@ -21,3 +21,6 @@
 
 /* Draft: nur angesehener, noch nicht gewählter Champion */
 .ds .ch.intent{opacity:.55}
+
+/* Accounts: ohne Rang kein Graph, der Kopf wird so hoch wie sein Inhalt */
+.acp.unr{grid-template-rows:auto auto;align-content:start}

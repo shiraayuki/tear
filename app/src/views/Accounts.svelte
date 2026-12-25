@@ -4,7 +4,7 @@
   import { S, accOf, platLabel, DEV, go } from '../lib/store.svelte';
   import { api, type Account, type Match, type Profile } from '../lib/api';
   import { D, rid, isActive, switchTo, addAccount, relogin, move } from '../lib/acc.svelte';
-  import { av, emb, rank, rankAbs, ticon, champName } from '../lib/parts';
+  import { av, emb, rank, rankAbs, ticon, champName, stack } from '../lib/parts';
   import { ic } from '../lib/icons';
   import { pct, sg, dfmt, since, clamp } from '../lib/fmt';
   import { meOf, res, laneOpp } from '../lib/stats';
@@ -123,7 +123,7 @@
   <div class="first"><div>{@html ticon(64)}<h1>All your accounts in one place</h1><div class="row" style="margin-top:28px"><button class="btn pri" style="height:42px;padding:0 20px;font-size:15px" onclick={addAccount}>Add account</button></div></div></div>
 {:else if looked}
   {@const r = rank(solo(looked))}
-  <div class="page acp"><h1 class="sr">Accounts</h1>
+  <div class={['page acp', r.none && !looked.prov && 'unr']}><h1 class="sr">Accounts</h1>
     <section class="panel hero" aria-label={looked.name}>
       <div class="row" style="gap:16px;margin-bottom:18px">{@html av(looked.icon, looked.name, 52)}
         <div class="sp" style="min-width:0"><h1 class="name cut"><a href="#profile/{looked.platform}/{looked.puuid}">{looked.name} <span>#{looked.tag}</span></a></h1>
@@ -137,6 +137,12 @@
           </dl>
         {/if}
       </div>
+      {#if r.none}
+        {#if looked.prov}
+          {@const [g, n] = looked.prov}
+          <div class="plc">{@html stack(g, { n, max: n, h: 36, label: `${g} of ${n} placement games` })}<p class="sub" style="margin-top:9px">{g} of {n} placement games</p></div>
+        {/if}
+      {:else}
       <div class="chart lpg" bind:this={host} bind:clientWidth={W} bind:clientHeight={H}>
         {#if chart}
           {@const c = chart}
@@ -157,10 +163,11 @@
             {@const x = c.X(hov)}
             <div class="ctip" style="left:{x + 200 > W ? x - 190 : x + 14}px;top:{c.mt}px"><span class="muted">{dfmt(G[hov][0])}</span><div>{ra.t}<b>{ra.lp} LP</b></div>{#if hov}<div>Change<b class={d < 0 ? 'loss' : 'win'}>{sg(d)}</b></div>{/if}</div>
           {/if}
-        {:else if !r.none}
+        {:else}
           <p class="sub" style="padding-top:12px">The LP history starts with the next ranked game.</p>
         {/if}
       </div>
+      {/if}
     </section>
 
     <section class="panel list" aria-label="Your accounts">
@@ -184,7 +191,7 @@
               <span role="cell" style="min-width:0"><button class="row id" aria-pressed={a === looked} aria-label="Show {rid(a)}" onclick={() => (S.look = a.puuid)}>{@html av(a.icon, a.name, 40)}<span style="min-width:0"><b class="cut" style="display:block">{a.name}</b><span class="sub">#{a.tag}</span></span></button></span>
               <span role="cell">{platLabel(a.platform)}</span>
               <span role="cell" class="stt"><i class="dot {sc}"></i><b class="nw">{st}</b>{#if ss}<small>{ss}</small>{/if}</span>
-              <span class="row" role="cell" style="gap:8px">{@html emb(s)}<span><b class="nw">{ra.t}</b>{#if !ra.none}<small class="nw">{ra.lp} LP</small>{/if}</span></span>
+              <span class="row" role="cell" style="gap:8px">{@html emb(s)}<span><b class="nw">{ra.t}</b>{#if !ra.none}<small class="nw">{ra.lp} LP</small>{:else if a.prov}<small class="nw">{a.prov[0]} of {a.prov[1]} placements</small>{/if}</span></span>
               <span role="cell">{#if s && s.w + s.l}<b>{pct(s.w, s.w + s.l)}%</b><small class="nw"><span class="win">{s.w}W</span> <span class="loss">{s.l}L</span></small>{:else}<span class="faint">–</span>{/if}</span>
               <span role="cell" style="min-width:0">
                 {#if L.length}

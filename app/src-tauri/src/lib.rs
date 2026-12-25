@@ -85,6 +85,13 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
             }
             app.svc.db.kv_set("me", &m, service::now_ms());
             m["live"] = json!(true);
+            // Platzierungsspiele aus dem Client merken (Riots Schnittstelle kennt sie nicht)
+            if let (Some(id), Some(r)) = (m["puuid"].as_str(), l.call("/lol-ranked/v1/current-ranked-stats").await) {
+                let q = &r["queueMap"]["RANKED_SOLO_5x5"];
+                if let (Some(left), Some(n)) = (q["provisionalGamesRemaining"].as_i64(), q["provisionalGameThreshold"].as_i64()) {
+                    app.svc.db.kv_set(&format!("prov:{id}"), &json!([n - left, n]), service::now_ms());
+                }
+            }
             // Vorgemerkte Einstellungen (Copy settings) für diesen Account
             if let Some(id) = m["puuid"].as_str() {
                 if app.svc.apply_pending(l, id).await {

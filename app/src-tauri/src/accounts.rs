@@ -42,6 +42,7 @@ impl Service {
                 a["solo"] = Value::Array(self.db.lp_hist(&id, "solo"));
                 a["flex"] = Value::Array(self.db.lp_hist(&id, "flex"));
                 a["lp"] = self.db.match_lp(&id);
+                a["prov"] = self.db.kv_get(&format!("prov:{id}")).map(|x| x.0).unwrap_or(Value::Null);
                 a
             })
             .collect();

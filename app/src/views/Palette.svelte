@@ -96,7 +96,7 @@
   <h2 class="sr" id="dh">Search</h2>
   <div class="q">
     {@html ic('search')}
-    <input bind:this={input} bind:value={q} oninput={() => { cur = 0; err = ''; }} onkeydown={key} role="combobox" aria-expanded="true" aria-controls="rs" aria-autocomplete="list" aria-activedescendant={items.length ? 'r' + cur : ''} aria-label="Search" placeholder="Name#Tag" autocomplete="off" spellcheck="false" />
+    <input bind:this={input} bind:value={q} oninput={() => { cur = 0; err = ''; }} onkeydown={key} role="combobox" aria-expanded="true" aria-controls="rs" aria-autocomplete="list" aria-activedescendant={items.length ? 'r' + cur : ''} aria-label="Search" placeholder="Player, champion or section" autocomplete="off" spellcheck="false" />
     <label class="sr" for="srv">Server</label>
     <select class="sel" id="srv" bind:value={S.platform}>
       {#each S.platforms as [c, l] (c)}<option value={c}>{l}</option>{/each}
