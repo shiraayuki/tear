@@ -1,0 +1,15 @@
+# Geheimnisse
+.env
+.env.*
+!.env.example
+*.key
+
+# Abhängigkeiten und Builds
+node_modules/
+target/
+dist/
+
+# Erzeugt von mockup/tests
+mockup/tests/out/
+mockup/screenshots/
+mockup/index.html

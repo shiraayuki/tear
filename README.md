@@ -1,0 +1,58 @@
+# Tear
+
+Windows-Desktop-App für League-of-Legends-Spieler mit mehreren eigenen Accounts.
+
+**Stand:** Es gibt das klickbare Mockup in `mockup/`. Die eigentliche App ist noch nicht angefangen, geplant sind Rust und Tauri 2 mit TypeScript und Svelte.
+
+| Ordner | Inhalt |
+|---|---|
+| `mockup/tear-mockup.html` | Das fertige Mockup, im Browser öffnen (braucht Internet für die Champion-Bilder) |
+| `mockup/src/` | Quellen des Mockups |
+| `mockup/tests/` | Automatische Prüfung und Screenshot-Galerie |
+| `docs/entscheidungen.md` | Alle Vorgaben zu Aufbau und Aussehen |
+| `docs/riot.md` | Riots Regeln, Schlüssel, Antragstext |
+
+## Auf Windows einrichten
+
+In der PowerShell:
+
+```powershell
+winget install --id Git.Git
+winget install --id GitHub.cli
+winget install --id OpenJS.NodeJS.LTS
+winget install --id Python.Python.3.13
+winget install --id Rustlang.Rustup
+```
+
+Für Tauri zusätzlich die [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) mit der Option „Desktop development with C++“ installieren. Alle Voraussetzungen: <https://v2.tauri.app/start/prerequisites/>
+
+Danach eine neue PowerShell öffnen:
+
+```powershell
+gh auth login
+gh repo clone shiraayuki/tear-app
+cd tear-app
+start mockup\tear-mockup.html
+```
+
+Claude Code: `irm https://claude.ai/install.ps1 | iex`, danach im Ordner `claude` starten. Es liest `CLAUDE.md` von selbst.
+
+Den Riot-Schlüssel in eine Datei `.env` eintragen (Vorlage: `.env.example`). Sie wird nicht eingecheckt.
+
+## Mockup ändern
+
+```powershell
+python mockup\build.py          # baut tear-mockup.html aus src/
+cd mockup\tests
+npm install
+npm run check                   # alle Prüfungen, nutzt unter Windows Edge
+npm run gallery                 # Screenshots nach mockup\screenshots
+```
+
+Unter Linux den Browser über `CHROMIUM=/usr/bin/chromium` angeben.
+
+## Rechtliches
+
+Tear isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+Schriften im Mockup: Archivo und IBM Plex Sans, SIL Open Font License (`mockup/fonts/`).

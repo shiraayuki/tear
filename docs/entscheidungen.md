@@ -1,0 +1,45 @@
+# Entscheidungen des Users
+
+Stand 25.12.2026. Neuere Wünsche gehen vor.
+
+## Allgemein
+- Liquid-Glass-Stil, dunkel und weich, kräftige Schrift, kein Neon.
+- Leitmotiv „Stacken“, wie das Item Tear of the Goddess.
+- Eigene Titelleiste, Fensterknöpfe ohne Extra-Box, kein Tear-Icon im Rahmen.
+- Seitenleiste bis ganz unten, Einstellungen dort ganz unten. Punkte: Accounts, Game, Profile, Settings.
+- Kein unnötiger Text, keine Beschreibungen, keine „Coming soon“-Bereiche.
+- Kacheln sauber ausgerichtet, überall 10 px Abstand, keine sichtbaren Scrollleisten.
+- Echte Champion- und Item-Icons, kein Riot- oder League-Logo.
+- Sieg grün, Niederlage rot, Remake grau.
+- Suche nur als Knopf, der sich ausklappt.
+- Das Mockup zeigt auch auf dem Handy immer die Desktop-Ansicht.
+
+## Accounts
+- Oben der angesehene Account mit LP-Verlauf als Graph und „LP per game“ (Durchschnitt plus und minus).
+- Unten die Liste: genau 5 Zeilen sichtbar, der Rest scrollt in der Box.
+- Klick auf eine Zeile zeigt den Account oben. Gewechselt wird nur über „Switch“, auch über das Tray.
+- Einstellungen auf andere Accounts kopieren. Schalter „Auto login“.
+
+## Game
+- Ein Punkt für Draft und Live, schaltet nach Spielzustand um.
+- Draft: Bans ganz links und rechts, in der Mitte nur die Zeit. Kein „Your turn“, kein Lock-in-Knopf, alle Plätze sehen gleich aus, Fenster ganz gefüllt.
+- Counter stehen neben jedem Champion beider Teams. **Counter und Vorschläge zeigen immer Winrates in Prozent, nie Punkte oder Abstände.**
+- Runen-Import auf Knopfdruck. Auto accept, Standard aus.
+- **Kein Auto ban und kein Auto lock in** (am 25.12.2026 wieder gestrichen, wegen Riots Regeln).
+- Live: blaue Seite oben, rote unten, ohne Teamnamen. Keine Werte aus dem laufenden Spiel, nur Profilwerte: Rang, Winrate, Rollenverteilung in Prozent, Champion-Winrate, Mastery.
+- Klick auf eine Karte zeigt die Runen, Klick auf den Namen das Profil.
+
+## Profile
+- Aufbau wie u.gg, auch für fremde Spieler. Queue- und Champion-Filter im Kopf, kein Muster-Filter.
+
+## Gestrichen
+Champion-Pool, Suche als festes Feld, Muster-Filter, Schild „Autofilled“, Auto ban, Auto lock in.
+
+## Offen
+- Auto login für die ganze App oder je Account?
+- Weiterer Punkt in der Seitenleiste (Champions, Friends oder Stats)?
+- Bann-Phase und Fazit nach dem Spiel.
+
+## Technik
+- Rust und Tauri 2, Oberfläche TypeScript und Svelte. Automatische Updates.
+- Riot-Anfragen laufen über einen eigenen Server mit Zwischenspeicher, damit Profile sofort da sind und der Schlüssel nicht in der App steckt.
