@@ -13,3 +13,8 @@ dist/
 mockup/tests/out/
 mockup/screenshots/
 mockup/index.html
+
+# Datenbank des Tear-Servers
+*.db
+*.db-wal
+*.db-shm

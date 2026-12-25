@@ -8,6 +8,13 @@ const CREST = 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-
 export const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
 const TIERC = ['#7D7672', '#A97C5A', '#A3AEBD', '#CFA94F', '#55B0A4', '#45A873', '#7C9AEB', '#B77BD8', '#D46A6A', '#5FC4E8'];
 export const ROLE_OF: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' };
+export const POS_OF: Record<string, string> = Object.fromEntries(Object.entries(ROLE_OF).map(([k, v]) => [v, k]));
+/** Wer schlägt diesen Champion: [Gegner, dessen Winrate in %, Spiele], ab `min` Spielen, beste zuerst */
+export function beaters(vs: [number, number, number][] | undefined, min = 5): [number, number, number][] {
+  return (vs ?? []).filter(([, g]) => g >= min).map(([c, g, w]) => [c, ((g - w) / g) * 100, g] as [number, number, number]).filter((x) => x[1] > 50).sort((a, b) => b[1] - a[1]);
+}
+/** Winrate mit einer Nachkommastelle */
+export const wr = (v: number) => v.toFixed(1) + '%';
 const SHARD: Record<number, [string, string]> = {
   5008: ['AdaptiveForce', 'Adaptive force'], 5005: ['AttackSpeed', 'Attack speed'], 5007: ['CDRScaling', 'Ability haste'],
   5001: ['HealthScaling', 'Scaling health'], 5011: ['HealthPlus', 'Health'], 5013: ['Tenacity', 'Tenacity'],

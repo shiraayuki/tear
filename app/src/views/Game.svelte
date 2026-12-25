@@ -1,11 +1,11 @@
 <script lang="ts">
   // Game: schaltet nach Spielzustand um. Nur echte Daten: Draft aus dem League-Client,
   // Vorschläge und Runen aus den eigenen Spielen, Live-Spieler über Riots Spectator-Daten.
-  // Werte aller Spieler (Counter, Champion-Winrates) brauchen den eigenen Server und fehlen darum.
+  // Counter und Winrates aller Spieler kommen vom eigenen Tear-Server, ohne ihn fehlen sie.
   import { onDestroy, untrack } from 'svelte';
   import { S, DEV, go } from '../lib/store.svelte';
-  import { api, errText, type CsPlayer, type LiveGame, type LiveStats, type Part, type Profile } from '../lib/api';
-  import { ch, champ, champName, champKey, emb, rank, rune, runeName, setup, shard, spell, DD, ROLE_OF } from '../lib/parts';
+  import { api, errText, type ChampStats, type Counter, type CsPlayer, type LiveGame, type LiveStats, type Part, type Profile } from '../lib/api';
+  import { beaters, ch, champ, champName, champKey, emb, rank, rune, runeName, setup, shard, spell, wr, DD, POS_OF, ROLE_OF } from '../lib/parts';
   import { ic, role } from '../lib/icons';
   import { mmss, pct, kpt } from '../lib/fmt';
   import { meOf } from '../lib/stats';
@@ -46,19 +46,57 @@
   const myPos = $derived(POS[meCs?.pos ?? ''] ?? '');
   const taken = $derived(new Set(cs ? [...cs.bansA, ...cs.bansE, ...cs.my.filter((p) => p.cell !== cs.me).map((p) => p.champ), ...cs.their.map((p) => p.champ)].filter(Boolean) : []));
 
-  type Sug = { id: number; g: number; w: number; last: Part };
+  /* Counter vom Server: eigenes Team mit Rolle, Gegner ohne (der Server nimmt deren Hauptrolle) */
+  let cnt = $state<Record<string, Counter>>({});
+  const keyOf = (c: number, R: string) => `${c}:${POS_OF[R] ?? ''}`;
+  const cntList = $derived(cs ? [...cs.my.map((p) => p.champ || p.intent ? keyOf(p.champ || p.intent, POS[p.pos] ?? '') : ''), ...cs.their.map((p) => (p.champ || p.intent ? `${p.champ || p.intent}:` : ''))].filter(Boolean).join(',') : '');
+  $effect(() => {
+    const L = cntList;
+    if (!L) return;
+    api.counters(L).then((v) => { if (cntList === L) cnt = { ...cnt, ...v }; }).catch(() => {});
+  });
+  $effect(() => { if (kind !== 'draft') cnt = {}; });
+  /** Rolle eines Gegners: seine meistgespielte laut Server */
+  const enemyRole = (c: number) => ROLE_OF[cnt[`${c}:`]?.pos ?? ''] ?? '';
+  const cntOf = (c: number, R: string, en: boolean) => cnt[en ? `${c}:` : keyOf(c, R)];
+  /** Gegner auf deiner Rolle */
+  const laneOpp = $derived(cs && myPos ? (cs.their.map((p) => p.champ || p.intent).find((c) => c && enemyRole(c) === myPos) ?? 0) : 0);
+  const MIN = 5;
+  /** Gegner nach ihrer Hauptrolle ordnen, wenn jede Rolle genau einmal vorkommt */
+  function orderEnemy(L: CsPlayer[]) {
+    const R = L.map((p) => (p.champ || p.intent ? enemyRole(p.champ || p.intent) : ''));
+    return ROLES.every((r) => R.filter((x) => x === r).length === 1) ? ROLES.map((r) => L[R.indexOf(r)]) : L;
+  }
+  /** Bis zu 5 Champions, die diesen schlagen: [Champion, Winrate, schon gewählt] */
+  function counterList(c: number, R: string, en: boolean): [number, number, boolean][] {
+    if (!cs) return [];
+    const own = new Set(cs.my.map((p) => p.champ).filter(Boolean)), foe = new Set(cs.their.map((p) => p.champ).filter(Boolean));
+    const bans = new Set([...cs.bansA, ...cs.bansE]);
+    // Gegen einen Gegner helfen eigene Champions; was der Gegner schon hat, fällt weg (und umgekehrt)
+    const [mineSide, other] = en ? [own, foe] : [foe, own];
+    return beaters(cntOf(c, R, en)?.vs, MIN).filter(([x]) => !bans.has(x) && !other.has(x)).slice(0, 5).map(([x, v]) => [x, v, mineSide.has(x)]);
+  }
+
+  type Sug = { id: number; g: number; w: number; m: number | null };
   const sugs = $derived.by(() => {
-    if (!mine) return [] as Sug[];
     const C = new Map<number, Sug>();
-    for (const m of mine.matches) {
+    if (mine) for (const m of mine.matches) {
       if (m.remake || !SR.has(m.queue)) continue;
       const me = meOf(m, mine.puuid);
       if (myPos && ROLE_OF[me.pos] !== myPos) continue;
-      const c = C.get(me.champ) ?? { id: me.champ, g: 0, w: 0, last: me };
+      const c = C.get(me.champ) ?? { id: me.champ, g: 0, w: 0, m: null };
       c.g++; c.w += +me.win;
       C.set(me.champ, c);
     }
-    return [...C.values()].filter((c) => !taken.has(c.id)).sort((a, b) => b.g - a.g || b.w - a.w).slice(0, 5);
+    // Gegen den Gegner auf deiner Rolle: Winrate aller Spieler, dazu die besten Counter
+    const opp = laneOpp ? cnt[`${laneOpp}:`] : null;
+    if (opp) {
+      for (const [c, g, w] of opp.vs) if (g >= MIN) { const x = C.get(c); if (x) x.m = ((g - w) / g) * 100; }
+      for (const [c, m] of beaters(opp.vs, MIN).slice(0, 5)) if (!C.has(c)) C.set(c, { id: c, g: 0, w: 0, m });
+    }
+    const score = (x: Sug) => (x.m ?? 48) + (x.g ? ((x.w / x.g) * 100 - 50) * x.g / (x.g + 15) : -2);
+    const L = [...C.values()].filter((c) => !taken.has(c.id));
+    return (opp ? L.sort((a, b) => score(b) - score(a)) : L.sort((a, b) => b.g - a.g || b.w - a.w)).slice(0, 5);
   });
   let pick = $state(0);
   const myChamp = $derived(meCs?.champ || meCs?.intent || 0);
@@ -68,10 +106,17 @@
   let lastMine = 0;
   $effect(() => { const c = myChamp; untrack(() => { if (c !== lastMine) { lastMine = c; pick = 0; } }); });
 
-  /** Runen aus dem letzten eigenen Spiel mit dem Champion */
+  /** Runen aus dem letzten eigenen Spiel mit dem Champion, sonst die häufigste Seite aller Spieler */
+  let selStats = $state<ChampStats | null>(null);
+  $effect(() => {
+    const c = sel, R = myPos;
+    if (kind !== 'draft' || !c) return;
+    api.champStats(c, POS_OF[R]).then((v) => { if (sel === c) selStats = v; }).catch(() => (selStats = null));
+  });
   const page = $derived.by(() => {
-    if (!mine || !sel) return null;
-    for (const m of mine.matches) { const me = meOf(m, mine.puuid); if (me.champ === sel && me.perks.length >= 6) return me; }
+    if (mine && sel) for (const m of mine.matches) { const me = meOf(m, mine.puuid); if (me.champ === sel && me.perks.length >= 6) return { ...me, all: false }; }
+    const r = selStats?.runes?.[0], sp = selStats?.spells?.[0];
+    if (r && sel) return { styles: r.styles, perks: r.perks, shards: r.shards, spells: sp ? [sp[0], sp[1]] : [], all: true };
     return null;
   });
   let imported = $state(0);
@@ -157,16 +202,27 @@
     <div class="dg2">
       {#each [false, true] as en (en)}
         <section class={['panel dt', en && 'en']} aria-label={en ? 'Enemy team' : 'Your team'}>
-          <div class="t"><h2>{en ? 'Enemy' : 'Your team'}</h2></div>
-          {#each order(en ? cs.their : cs.my) as p (p.cell)}
-            {@const R = POS[p.pos] ?? ''}
+          <div class="t"><h2>{en ? 'Enemy' : 'Your team'}</h2>{#if Object.keys(cnt).length}<span class="ct" data-tip="Win rate against this champion">Counters</span>{/if}</div>
+          {#each en ? orderEnemy(cs.their) : order(cs.my) as p (p.cell)}
             {@const you = !en && p.cell === cs.me}
             {@const c = you ? sel || p.champ : p.champ || p.intent}
+            {@const R = en ? (c ? enemyRole(c) : '') : POS[p.pos] ?? ''}
+            {@const lane = en && !!c && c === laneOpp && !meCs?.champ}
+            {@const C = c ? counterList(c, R, en) : []}
             <div class={['ds', you && 'me']}>
               <span class="row" data-tip={R}>{@html role(R)}<span class="sr">{R}</span></span>
               {@html ch(c || null, 52, !p.champ && c ? 'intent' : '')}
               <b class="nmx">{c ? champName(c) : 'Open'}{#if p.name}<small class="sub" style="display:block;font-weight:600">{p.name}</small>{/if}</b>
-              <div class="cns"></div>
+              <div class="cns" role="group" aria-label={C.length ? `Counters to ${champName(c)}` : 'No counters yet'}>
+                {#each C as [x, v, hit] (x)}
+                  {@const t = `${champName(x)} ${wr(v)} win rate${hit ? ', picked' : ''}`}
+                  {#if lane}
+                    <button class="cn" data-tip={t} aria-label={t} aria-pressed={x === sel} onclick={() => (pick = x)}>{@html ch(x, 42)}<b class="win">{wr(v)}</b></button>
+                  {:else}
+                    <span class="cn" data-tip={t}>{@html ch(x, 42)}<span class="sr">{champName(x)}</span><b class={en ? 'win' : 'loss'}>{wr(v)}</b></span>
+                  {/if}
+                {/each}
+              </div>
             </div>
           {/each}
         </section>
@@ -177,14 +233,16 @@
         {#if sugs.length}
           <div role="radiogroup" aria-label="Champion suggestions" id="sug">
             {#each sugs as x (x.id)}
-              <button class="sg" role="radio" aria-checked={x.id === sel} onclick={() => (pick = x.id)} data-tip="Your games{myPos ? ' as ' + myPos : ''}">
-                <span class="row">{@html ch(x.id, 40)}<span class="sp"></span><b class="pt" aria-label="Your win rate {pct(x.w, x.g)}%">{pct(x.w, x.g)}%</b></span>
+              {@const big = x.m ?? (x.g ? (x.w / x.g) * 100 : null)}
+              <button class="sg" role="radio" aria-checked={x.id === sel} onclick={() => (pick = x.id)} data-tip={x.m != null ? `Win rate against ${champName(laneOpp)}` : `Your games${myPos ? ' as ' + myPos : ''}`}>
+                <span class="row">{@html ch(x.id, 40)}<span class="sp"></span>{#if big != null}<b class="pt">{wr(big)}</b>{/if}</span>
                 <b class="nm cut">{champName(x.id)}</b>
-                <span class="sl"><span>Games</span><b>{x.g}</b></span>
+                {#if laneOpp}<span class="sl"><span class="cut">vs {champName(laneOpp)}</span><b class={x.m == null ? '' : x.m < 50 ? 'loss' : 'win'}>{x.m == null ? '–' : wr(x.m)}</b></span>{/if}
+                <span class="sl"><span>You</span><b>{x.g ? `${pct(x.w, x.g)}%` : '–'}</b></span>
               </button>
             {/each}
           </div>
-        {:else}<p class="sub" style="margin-top:10px">No games{myPos ? ' as ' + myPos : ''} yet</p>{/if}
+        {:else}<p class="sub" style="margin-top:10px">No suggestions{myPos ? ' for ' + myPos : ''} yet</p>{/if}
       </section>
       <section class="panel" aria-label="Runes">
         <div class="row"><h3 class="sp">Runes{sel ? ' for ' + champName(sel) : ''}</h3>

@@ -1,0 +1,14 @@
+[Unit]
+Description=Tear-Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=%i
+WorkingDirectory=/home/%i/tear-server
+ExecStart=/home/%i/tear-server/tear-server
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

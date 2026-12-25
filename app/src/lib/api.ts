@@ -39,6 +39,13 @@ export type GameState = { phase: string; queue?: number; qname?: string; inq?: n
 export type LivePart = { puuid: string | null; name: string; tag: string; team: number; champ: number; spells: number[]; icon: number; perks: number[]; styles: number[] };
 export type LiveGame = { id: number; queue: number; start: number; p: LivePart[] };
 export type LiveStats = { ranks: Rank[]; mastery: [number, number]; roles?: Record<string, number>; games?: number; champ?: [number, number] };
+/** Werte aller Spieler vom eigenen Server. vs: [Gegner, Spiele, Siege des Champions] */
+export type RunePage = { styles: number[]; perks: number[]; shards: number[]; g: number; w: number };
+export type ChampStats = {
+  patch?: string; matches: number; g: number; roles?: [string, number, number][]; pos?: string; pg?: number; pw?: number;
+  pick?: number; ban?: number; vs?: [number, number, number][]; runes?: RunePage[]; items?: [number, number, number][]; spells?: [number, number, number, number][];
+};
+export type Counter = { pos: string; g: number; w: number; vs: [number, number, number][] } | null;
 export type Static = {
   version: string;
   /** id → [key, name, attack, magic, defense, tags] */
@@ -73,6 +80,8 @@ export const api = {
   copySettings: (targets: string[], what: string[]) => invoke('copy_settings', { targets, what }),
   copyCancel: (targets: string[]) => invoke('copy_cancel', { targets }),
   live: (puuid: string, platform: string) => invoke<LiveGame | null>('live_game', { puuid, platform }),
+  champStats: (id: number, pos?: string) => invoke<ChampStats>('champ_stats', { id, pos: pos || null }),
+  counters: (list: string) => invoke<Record<string, Counter>>('counters', { list }),
   livePlayer: (puuid: string, platform: string, champ: number, deep: boolean) => invoke<LiveStats>('live_player', { puuid, platform, champ, deep }),
   clientStart: () => invoke<boolean>('client_start'),
   clientPath: () => invoke<string | null>('client_path'),
@@ -89,6 +98,7 @@ export function errText(e: unknown) {
   if (c === 'network') return 'No connection to Riot';
   if (c.startsWith('http_5')) return 'Riot API is down';
   if (c === 'no_client') return 'Client is not running';
+  if (c === 'no_server' || c === 'server_down') return 'Tear server is not reachable';
   if (c === 'no_login') return 'Nobody is logged in';
   if (c === 'no_persist') return 'Tick “Stay signed in” and log in again';
   if (c === 'expired') return 'Login expired';

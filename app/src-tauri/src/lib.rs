@@ -8,6 +8,7 @@ mod secret;
 mod riot;
 mod service;
 mod slim;
+mod stats;
 mod tray;
 
 use serde_json::{json, Value};
@@ -23,6 +24,7 @@ struct App {
     http: reqwest::Client,
     lcu: Option<lcu::Lcu>,
     rc: Option<riotclient::RiotClient>,
+    stats: stats::Stats,
 }
 
 type R<T> = Result<T, String>;
@@ -199,6 +201,16 @@ fn copy_cancel(app: State<'_, App>, targets: Vec<String>) {
 }
 
 #[tauri::command]
+async fn champ_stats(app: State<'_, App>, id: i64, pos: Option<String>) -> R<Value> {
+    app.stats.champ(id, pos).await
+}
+
+#[tauri::command]
+async fn counters(app: State<'_, App>, list: String) -> R<Value> {
+    app.stats.counters(&list).await
+}
+
+#[tauri::command]
 async fn live_game(app: State<'_, App>, puuid: String, platform: String) -> R<Value> {
     app.svc.live_game(&puuid, &platform).await
 }
@@ -292,7 +304,7 @@ pub fn run() {
             let src = riot::direct::RiotDirect::from_env(http.clone()).map(|d| Arc::new(d) as Arc<dyn riot::DataSource>);
             let svc = Service::new(db, src, app.handle().clone());
             tray::create(app.handle())?;
-            app.manage(App { svc, http, lcu: if no_client { None } else { lcu::Lcu::new() }, rc: if no_client { None } else { riotclient::RiotClient::new() } });
+            app.manage(App { svc, http, lcu: if no_client { None } else { lcu::Lcu::new() }, rc: if no_client { None } else { riotclient::RiotClient::new() }, stats: stats::Stats::new() });
             // LP-Verlauf: alle 5 Minuten die Ränge der eigenen Accounts
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -343,6 +355,8 @@ pub fn run() {
             copy_cancel,
             live_game,
             live_player,
+            champ_stats,
+            counters,
             client_start,
             client_path,
             tray_update
