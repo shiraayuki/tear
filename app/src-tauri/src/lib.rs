@@ -1,5 +1,6 @@
 mod db;
 mod ddragon;
+mod lcu;
 mod riot;
 mod service;
 mod slim;
@@ -15,6 +16,7 @@ static START: OnceLock<Instant> = OnceLock::new();
 struct App {
     svc: Service,
     http: reqwest::Client,
+    lcu: Option<lcu::Lcu>,
 }
 
 type R<T> = Result<T, String>;
@@ -57,6 +59,22 @@ async fn ranks(app: State<'_, App>, puuids: Vec<String>, platform: String) -> R<
 #[tauri::command]
 fn recent(app: State<'_, App>) -> Value {
     Value::Array(app.svc.db.recent(8))
+}
+
+/// Eigener Account: live aus dem League-Client, sonst der zuletzt eingeloggte.
+#[tauri::command]
+async fn me(app: State<'_, App>) -> R<Option<Value>> {
+    if let Some(l) = &app.lcu {
+        if let Some(mut m) = l.me().await {
+            app.svc.db.kv_set("me", &m, service::now_ms());
+            m["live"] = json!(true);
+            return Ok(Some(m));
+        }
+    }
+    Ok(app.svc.db.kv_get("me").map(|(mut m, _)| {
+        m["live"] = json!(false);
+        m
+    }))
 }
 
 #[tauri::command]
@@ -104,7 +122,7 @@ pub fn run() {
                 .build()?;
             let src = riot::direct::RiotDirect::from_env(http.clone()).map(|d| Arc::new(d) as Arc<dyn riot::DataSource>);
             let svc = Service::new(db, src, app.handle().clone());
-            app.manage(App { svc, http });
+            app.manage(App { svc, http, lcu: lcu::Lcu::new() });
             // Falls die Oberfläche nie meldet, das Fenster trotzdem zeigen.
             let w = app.get_webview_window("main");
             tauri::async_runtime::spawn(async move {
@@ -124,6 +142,7 @@ pub fn run() {
             timeline,
             ranks,
             recent,
+            me,
             static_data,
             app_ready,
             metric

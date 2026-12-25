@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { S, platLabel } from '../lib/store.svelte';
+  import { S, platLabel, profSub, touchRecent } from '../lib/store.svelte';
   import { api, errText, type Profile, type Rank } from '../lib/api';
   import { ic } from '../lib/icons';
   import { av, ch, champName, champKey, emb, rank, stack } from '../lib/parts';
@@ -27,7 +27,7 @@
 
   const clock = setInterval(() => (now = Date.now()), 30_000);
   const unlisten = listen<{ puuid: string; done: number; total: number }>('profile-progress', (e) => {
-    if (loading && P === null && S.sub.endsWith(e.payload.puuid)) loading = { done: e.payload.done, total: e.payload.total };
+    if (loading && P === null && profSub().endsWith(e.payload.puuid)) loading = { done: e.payload.done, total: e.payload.total };
   });
   onDestroy(() => { clearInterval(clock); unlisten.then((f) => f()); });
 
@@ -69,7 +69,8 @@
     }
   }
 
-  $effect(() => { const s = S.sub; untrack(() => load(s)); });
+  $effect(() => { const s = profSub(); untrack(() => load(s)); });
+  $effect(() => { if (P) { const { puuid, icon, name, tag } = P; untrack(() => touchRecent(puuid, icon, name, tag)); } });
   $effect(() => {
     const top = P?.mastery[0];
     S.wall = top ? champKey(top[0]) : null;
@@ -151,7 +152,7 @@
           {/if}
         </div>
       </div>
-      <div class="pr"><div class="row"><span class="sub" role="status">{busy ? 'Updating' : `Updated ${since(P.updated, now)}`}</span><button class="btn pri" disabled={busy} onclick={() => load(S.sub, true)}>{@html ic('refresh')}Update</button></div></div>
+      <div class="pr"><div class="row"><span class="sub" role="status">{busy ? 'Updating' : `Updated ${since(P.updated, now)}`}</span><button class="btn pri" disabled={busy} onclick={() => load(profSub(), true)}>{@html ic('refresh')}Update</button></div></div>
     </section>
 
     {#if tab === 'champs'}
@@ -218,8 +219,8 @@
   </div>
 {:else}
   <div class="page"><h1 class="sr">Profile</h1>
-    <section class="panel empty">{@html ic(err ? 'off' : 'profile')}<h2>{err || 'No profile'}</h2>
-      <div class="row wrap" style="margin-top:8px">{#if err && S.sub}<button class="btn" onclick={() => load(S.sub)}>{@html ic('refresh')}Try again</button>{/if}<button class="btn pri" onclick={() => (S.palette = true)}>{@html ic('search')}Search</button></div>
+    <section class="panel empty">{@html ic(err ? 'off' : 'profile')}<h2>{err || 'Start League to see your profile'}</h2>
+      <div class="row wrap" style="margin-top:8px">{#if err && profSub()}<button class="btn" onclick={() => load(profSub())}>{@html ic('refresh')}Try again</button>{/if}<a class="btn pri" href="#search">{@html ic('search')}Search</a></div>
     </section>
   </div>
 {/if}

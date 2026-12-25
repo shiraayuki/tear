@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { S, NAV, go, platLabel } from '../lib/store.svelte';
+  import { S, NAV, go, platLabel, remember } from '../lib/store.svelte';
   import { api, errText, type Recent } from '../lib/api';
   import { ic } from '../lib/icons';
-  import { av, rank } from '../lib/parts';
+  import { av, rank, ch } from '../lib/parts';
   import { esc, clamp } from '../lib/fmt';
   import { lens, hideTip } from '../lib/ui';
 
@@ -20,8 +20,8 @@
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ']/g, '');
   const hit = (s: string) => norm(q).trim().split(/\s+/).every((w) => norm(s).includes(w));
 
-  function openProfile(platform: string, puuid: string) {
-    localStorage.setItem('tear.last', `${platform}/${puuid}`);
+  function openProfile(platform: string, puuid: string, name = '', tag = '', icon = 0) {
+    if (name) remember({ k: 'p', platform, puuid, name, tag, icon });
     close();
     go(`profile/${platform}/${puuid}`);
   }
@@ -35,7 +35,7 @@
         g: 'Players', t: `${name} #${tag}`, sub: platLabel(S.platform), i: ic('search'),
         f: async () => {
           const puuid = await api.lookup(name, tag, S.platform);
-          openProfile(S.platform, puuid);
+          openProfile(S.platform, puuid, name, tag);
         },
       });
     }
@@ -44,9 +44,11 @@
       if (m && norm(t) === norm(`${m[1]} #${m[2]}`) && r.platform === S.platform) continue;
       if (!q || hit(t)) {
         const solo = r.ranks?.find((x) => x.q === 'solo');
-        R.push({ g: 'Players', t, sub: `${platLabel(r.platform)}, ${rank(solo).t}`, i: av(r.icon, r.name, 28), f: () => openProfile(r.platform, r.puuid) });
+        R.push({ g: 'Players', t, sub: `${platLabel(r.platform)}, ${rank(solo).t}`, i: av(r.icon, r.name, 28), f: () => openProfile(r.platform, r.puuid, r.name, r.tag, r.icon) });
       }
     }
+    if (q.trim() && !m && S.dd) for (const [id, [, n]] of Object.entries(S.dd.champs).sort((a, b) => a[1][1].localeCompare(b[1][1])).filter(([, [, n]]) => hit(n)).slice(0, 6))
+      R.push({ g: 'Champions', t: n, sub: '', i: ch(+id, 28), f: () => { remember({ k: 'c', id: +id }); close(); go('search/' + id); } });
     for (const [v, t] of NAV) if (!q || hit(t)) R.push({ g: 'Sections', t, sub: '', i: ic(v), f: () => { close(); go(v); } });
     return R;
   });

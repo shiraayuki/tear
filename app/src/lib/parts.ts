@@ -21,7 +21,7 @@ const QUEUES: Record<number, string> = {
 };
 export const queueName = (q: number) => QUEUES[q] ?? 'Game';
 
-const pic = (src: string, cls = '') => `<img src="${src}" class="${cls}" alt="" draggable="false" onerror="this.remove()">`;
+const pic = (src: string, cls = '') => `<img src="${src}" class="${cls}" alt="" draggable="false">`;
 const ver = () => S.dd?.version ?? '';
 
 export const champ = (id: number) => S.dd?.champs[String(id)] ?? null;

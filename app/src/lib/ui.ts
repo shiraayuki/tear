@@ -33,13 +33,19 @@ function showTip(e: Event) {
   b.classList.add('on');
 }
 export function initTips() {
+  // Bilder, die nicht laden, verschwinden (statt Inline-onerror, das die CSP verbietet)
+  document.addEventListener('error', (e) => { const t = e.target as HTMLElement; if (t?.tagName === 'IMG' && !t.closest('#wall')) t.remove(); }, true);
   document.addEventListener('pointerover', showTip);
   document.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) showTip(e); });
   document.addEventListener('focusout', hideTip);
   document.addEventListener('pointermove', (e) => {
-    const l = (e.target as Element).closest?.('.lens') as HTMLElement | null;
+    const l = (e.target as Element).closest?.('.lens') as HTMLElement | null, fr = !!l && (l.id === 'bar' || l.id === 'nav');
+    // Titelleiste und Seitenleiste teilen sich einen Lichtfleck
+    document.documentElement.classList.toggle('lit', fr);
+    if (fr) { for (const x of [$('#bar'), $('#nav')]) { if (!x) continue; const r = x.getBoundingClientRect(); x.style.setProperty('--mx', e.clientX - r.left + 'px'); x.style.setProperty('--my', e.clientY - r.top + 'px'); } return; }
     if (l) { const r = l.getBoundingClientRect(); l.style.setProperty('--mx', e.clientX - r.left + 'px'); l.style.setProperty('--my', e.clientY - r.top + 'px'); }
   }, { passive: true });
+  document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) document.documentElement.classList.remove('lit'); });
 }
 
 /* ---------- Linse: Randbrechung wie dickes Glas (WebView2 kann das) ---------- */
@@ -72,7 +78,7 @@ export function lens(el: HTMLElement | null, id: string, again = false) {
     fl.innerHTML = `<feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="58" xChannelSelector="R" yChannelSelector="G"/>`;
   }
   if (!again && el.dataset.lens !== id) { el.dataset.lens = id; lensRO.observe(el); }
-  el.style.setProperty('--lens', `blur(${el.id === 'bar' || el.id === 'nav' ? 5 : 14}px) url(#lens-${id})`);
+  el.style.setProperty('--lens', `blur(${el.id === 'bar' || el.id === 'nav' ? 16 : 14}px) url(#lens-${id})`);
 }
 
 /* ---------- Hintergrund: Splash eines Champions, helle Bilder stärker abgedunkelt ---------- */

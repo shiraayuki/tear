@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { S, NAV, route, go, saveOpt } from './lib/store.svelte';
+  import { S, NAV, route, go, saveOpt, navOf } from './lib/store.svelte';
   import { api } from './lib/api';
   import { ic } from './lib/icons';
-  import { stack, ticon } from './lib/parts';
+  import { stack, ticon, av, rank } from './lib/parts';
   import { initTips, lens, wall, hideTip, reduced } from './lib/ui';
   import Accounts from './views/Accounts.svelte';
   import Game from './views/Game.svelte';
   import Profile from './views/Profile.svelte';
   import Settings from './views/Settings.svelte';
+  import Search from './views/Search.svelte';
   import Palette from './views/Palette.svelte';
 
   const win = getCurrentWindow();
@@ -24,7 +25,7 @@
   let lastKey = '';
   $effect(() => {
     const key = S.view + '/' + S.sub;
-    document.title = `${titles[S.view]} – Tear`;
+    document.title = `${titles[navOf()]} – Tear`;
     if (key !== lastKey && main) {
       lastKey = key;
       main.scrollTop = 0;
@@ -38,7 +39,7 @@
   // Auswahl in der Seitenleiste gleitet zur neuen Position
   let thY: number | null = null;
   $effect(() => {
-    S.view;
+    navOf();
     tick().then(() => {
       const t = nav?.querySelector('.th') as HTMLElement | null;
       const y = (t?.parentElement as HTMLElement | null)?.offsetTop ?? null;
@@ -60,11 +61,29 @@
     const typing = el?.matches('input,select,textarea');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); S.palette = !S.palette; return; }
     if (typing || S.palette || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (/^[1-4]$/.test(e.key)) go(NAV[+e.key - 1][0]);
+    if (/^[1-5]$/.test(e.key)) go(NAV[+e.key - 1][0]);
   }
+
+  // Eigener Account: beim Start und alle 10 s aus dem League-Client
+  async function checkMe() {
+    const m = await api.me().catch(() => null);
+    if (m?.puuid !== S.me?.puuid || m?.live !== S.me?.live) S.me = m;
+  }
+  $effect(() => {
+    const m = S.me;
+    if (!m) { S.meIcon = 0; S.meRank = ''; return; }
+    api.cached(m.puuid).then((p) => {
+      if (S.me?.puuid !== m.puuid || !p) return;
+      S.meIcon = p.icon;
+      const r = rank(p.ranks.find((x) => x.q === 'solo'));
+      S.meRank = r.none ? r.t : `${r.t}, ${r.lp} LP`;
+    });
+  });
 
   onMount(() => {
     initTips();
+    checkMe();
+    const meT = setInterval(checkMe, 10_000);
     route();
     addEventListener('hashchange', route);
     // Splash wie im Mockup, aber nur bis zum ersten Bild
@@ -80,6 +99,7 @@
       setTimeout(() => sp?.remove(), 250);
       api.ready().then((ms) => console.info('ready after', ms, 'ms'));
     }));
+    return () => clearInterval(meT);
   });
 </script>
 
@@ -87,7 +107,11 @@
 
 <div id="app">
   <header id="bar" class="lens" bind:this={bar} data-tauri-drag-region>
-    <span class="disp ttl" data-tauri-drag-region>Tear</span>
+    {#if S.me}
+      <div data-tauri-drag-region><a class="acsw" href="#profile" aria-label="Your profile, {S.me.name} #{S.me.tag}">{@html av(S.meIcon, S.me.name, 26)}<span class="cut" style="min-width:0"><b>{S.me.name}</b><span class="faint"> #{S.me.tag}</span>{#if S.meRank}<span class="muted" style="margin-left:10px;font-size:13px">{S.meRank}</span>{/if}</span></a></div>
+    {:else}
+      <span class="disp ttl" data-tauri-drag-region>Tear</span>
+    {/if}
     <div class="rt" data-tauri-drag-region>
       <button class="ib sbtn" aria-label="Search" data-tip="Ctrl K" onclick={() => (S.palette = true)}>{@html ic('search')}</button>
       <div class="wc" role="group" aria-label="Window">
@@ -99,8 +123,8 @@
   </header>
   <nav id="nav" class="lens" aria-label="Main navigation" bind:this={nav}>
     {#each NAV as [v, t], i (v)}
-      <a href="#{v}" aria-current={S.view === v ? 'page' : undefined} data-tip="Key {i + 1}">
-        {#if S.view === v}<span class="th"></span>{/if}{@html ic(v)}<span>{t}</span>
+      <a href="#{v}" aria-current={navOf() === v ? 'page' : undefined} data-tip="Key {i + 1}">
+        {#if navOf() === v}<span class="th"></span>{/if}{@html ic(v)}<span>{t}</span>
       </a>
     {/each}
   </nav>
@@ -109,6 +133,7 @@
     {#if S.view === 'accounts'}<Accounts />
     {:else if S.view === 'game'}<Game />
     {:else if S.view === 'profile'}<Profile />
+    {:else if S.view === 'search'}<Search />
     {:else}<Settings />{/if}
   </main>
 </div>

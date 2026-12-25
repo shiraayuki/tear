@@ -1,7 +1,7 @@
-import type { Static } from './api';
+import type { Me, Static } from './api';
 
-export type View = 'accounts' | 'game' | 'profile' | 'settings';
-export const NAV: [View, string][] = [['accounts', 'Accounts'], ['game', 'Game'], ['profile', 'Profile'], ['settings', 'Settings']];
+export type View = 'accounts' | 'game' | 'profile' | 'search' | 'settings';
+export const NAV: [View, string][] = [['accounts', 'Accounts'], ['game', 'Game'], ['profile', 'Profile'], ['search', 'Search'], ['settings', 'Settings']];
 
 const saved = (() => {
   try { return JSON.parse(localStorage.getItem('tear.opt') || '{}'); } catch { return {}; }
@@ -9,8 +9,13 @@ const saved = (() => {
 
 export const S = $state({
   view: 'accounts' as View,
-  /** Bei Profile: "euw1/<puuid>" */
+  /** Bei Profile: "euw1/<puuid>", bei Search: Champion-ID */
   sub: '',
+  /** Eigener Account aus dem League-Client (oder der zuletzt eingeloggte) */
+  me: null as Me | null,
+  /** Rang des eigenen Accounts für die Titelleiste */
+  meRank: '' as string,
+  meIcon: 0,
   dd: null as Static | null,
   opt: { wall: saved.wall ?? true, solid: saved.solid ?? false } as { wall: boolean; solid: boolean },
   /** Champion für den Hintergrund (Data-Dragon-ID) */
@@ -32,10 +37,30 @@ export function go(h: string) {
 export function route() {
   const [v, ...r] = (location.hash.slice(1) || 'accounts').split('/');
   const view = (NAV.some((n) => n[0] === v) ? v : 'accounts') as View;
-  let sub = view === 'profile' ? r.join('/') : '';
-  if (view === 'profile' && !sub) sub = localStorage.getItem('tear.last') || '';
   S.view = view;
-  S.sub = sub;
+  S.sub = view === 'profile' || view === 'search' ? r.join('/') : '';
+}
+
+/** Profil, das Profile zeigt: das eigene, außer ein anderes ist gewählt */
+export const profSub = () => (S.view === 'profile' && S.sub) || (S.me ? `${S.me.platform}/${S.me.puuid}` : '');
+/** Fremde Profile gehören zu Search */
+export const navOf = () => (S.view === 'profile' && S.sub && (!S.me || !S.sub.endsWith('/' + S.me.puuid)) ? 'search' : S.view);
+
+/* Letzte 5 Suchen: Spieler und Champions */
+export type RecentItem = { k: 'p'; platform: string; puuid: string; name: string; tag: string; icon: number } | { k: 'c'; id: number };
+export const recentSearches = $state<RecentItem[]>((() => { try { return JSON.parse(localStorage.getItem('tear.recent') || '[]'); } catch { return []; } })());
+/** Profilbild eines gemerkten Spielers nachtragen, ohne die Reihenfolge zu ändern */
+export function touchRecent(puuid: string, icon: number, name: string, tag: string) {
+  const x = recentSearches.find((y) => y.k === 'p' && y.puuid === puuid);
+  if (!x || x.k !== 'p' || (x.icon === icon && x.name === name && x.tag === tag)) return;
+  x.icon = icon; x.name = name; x.tag = tag;
+  localStorage.setItem('tear.recent', JSON.stringify(recentSearches));
+}
+export function remember(x: RecentItem) {
+  const key = (y: RecentItem) => (y.k === 'p' ? 'p' + y.puuid : 'c' + y.id);
+  const L = [x, ...recentSearches.filter((y) => key(y) !== key(x))].slice(0, 5);
+  recentSearches.splice(0, recentSearches.length, ...L);
+  localStorage.setItem('tear.recent', JSON.stringify(L));
 }
 
 export const platLabel = (code: string) => S.platforms.find((p) => p[0] === code)?.[1] ?? code.toUpperCase();

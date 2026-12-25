@@ -24,6 +24,7 @@ export type Timeline = {
   kills: [number, number, number, number[]][];
 };
 export type Recent = { puuid: string; platform: string; name: string; tag: string; icon: number; ranks: Rank[] | null };
+export type Me = { puuid: string; platform: string; name: string; tag: string; live: boolean };
 export type Static = {
   version: string;
   champs: Record<string, [string, string]>;
@@ -40,6 +41,7 @@ export const api = {
   timeline: (id: string, platform: string) => invoke<Timeline>('timeline', { id, platform }),
   ranks: (puuids: string[], platform: string) => invoke<Record<string, Rank[]>>('ranks', { puuids, platform }),
   recent: () => invoke<Recent[]>('recent'),
+  me: () => invoke<Me | null>('me'),
   staticData: (net: boolean) => invoke<Static | null>('static_data', { net }),
   ready: () => invoke<number>('app_ready'),
   metric: (name: string, ms: number) => invoke('metric', { name, ms }).catch(() => {}),

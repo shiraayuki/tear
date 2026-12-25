@@ -11,3 +11,10 @@
 .cmd .err{padding:22px 12px;color:var(--loss)}
 /* Rang unter Namen im Scoreboard lädt nach */
 .sub:empty::before{content:"\00a0"}
+/* Suche: Svelte legt leere Kommentare an, darum eigene Klasse statt :empty */
+.sdrop:not(.on){display:none!important}
+.sdrop button{display:flex;align-items:center;gap:12px;width:100%;padding:7px 12px 7px 8px;border-radius:14px}
+.sdrop button small{color:var(--muted);font-size:13px;white-space:nowrap}
+.sdrop button:hover,.sdrop button:focus-visible{background:var(--fill2);outline:0} .sdrop button:active{background:var(--sel)}
+.sdrop .err{padding:12px;color:var(--loss)}
+.sq .sel{height:32px;padding:0 30px 0 12px;background-position:right 9px center;flex:none}
