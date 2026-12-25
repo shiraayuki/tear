@@ -54,7 +54,8 @@ impl Lcu {
     pub async fn game_state(&self) -> Value {
         // gameflow-phase antwortet immer, solange der Client bereit ist. Die Sitzung gibt es nur in Lobby und Spiel.
         let Some(ph) = self.call("/lol-gameflow/v1/gameflow-phase").await else {
-            return json!({"phase": if crate::lcu::running() { "Starting" } else { "Closed" }});
+            let starting = crate::lcu::running() || crate::accounts::LAUNCHING.load(std::sync::atomic::Ordering::Relaxed);
+            return json!({"phase": if starting { "Starting" } else { "Closed" }});
         };
         let phase = ph.as_str().unwrap_or("None").to_string();
         let fs = if phase == "None" { Value::Null } else { self.call("/lol-gameflow/v1/session").await.unwrap_or(Value::Null) };

@@ -11,6 +11,9 @@ use tauri::Emitter;
 
 type R<T> = Result<T, String>;
 
+/// League wird gerade im Hintergrund gestartet (nach einem Wechsel).
+pub static LAUNCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 const TIERS: [&str; 10] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 
 /// Rang als eine Zahl: 400 je Stufe, 100 je Division, darüber LP. Ab Master zählen nur LP.
@@ -186,14 +189,23 @@ impl Service {
                 let ok = cur["name"].as_str().map(str::to_lowercase) == target["name"].as_str().map(str::to_lowercase);
                 if ok {
                     self.db.set_expired(puuid, false);
-                    // League starten, bis der Client da ist (der Riot Client nimmt den Befehl erst nach dem Login an)
-                    for _ in 0..10 {
-                        if crate::lcu::running() {
-                            break;
+                    // League im Hintergrund starten, bis der Client da ist (der Riot Client nimmt den
+                    // Befehl erst nach dem Login an). Der Wechsel selbst ist hier schon fertig.
+                    LAUNCHING.store(true, std::sync::atomic::Ordering::Relaxed);
+                    tauri::async_runtime::spawn(async {
+                        let Some(rc) = RiotClient::new() else { return LAUNCHING.store(false, std::sync::atomic::Ordering::Relaxed) };
+                        for _ in 0..15 {
+                            if crate::lcu::running() {
+                                // Läuft League, braucht es das Fenster des Riot Clients nicht mehr
+                                tokio::time::sleep(Duration::from_secs(2)).await;
+                                riotclient::close_window();
+                                break;
+                            }
+                            rc.launch_league().await;
+                            tokio::time::sleep(Duration::from_secs(3)).await;
                         }
-                        rc.launch_league().await;
-                        tokio::time::sleep(Duration::from_secs(3)).await;
-                    }
+                        LAUNCHING.store(false, std::sync::atomic::Ordering::Relaxed);
+                    });
                     return Ok(());
                 }
             } else if i > 40 && riotclient::running() && !riotclient::has_saved_login() {

@@ -156,6 +156,14 @@ pub async fn close_all() {
     tokio::time::sleep(Duration::from_millis(400)).await;
 }
 
+/// Schließt nur das Fenster des Riot Clients. Sein Hintergrunddienst (RiotClientServices)
+/// bleibt, League braucht ihn für die Anmeldung.
+pub fn close_window() {
+    for p in ["Riot Client.exe", "RiotClientUx.exe", "RiotClientUxRender.exe"] {
+        let _ = hidden(Command::new("taskkill").args(["/F", "/IM", p])).output();
+    }
+}
+
 /// Startet den Riot Client mit League.
 pub fn start() -> bool {
     hidden(Command::new(exe()).args(["--launch-product=league_of_legends", "--launch-patchline=live"])).spawn().is_ok()
