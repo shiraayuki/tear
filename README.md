@@ -9,6 +9,7 @@ Windows-Desktop-App für League-of-Legends-Spieler mit mehreren eigenen Accounts
 | `mockup/tear-mockup.html` | Das fertige Mockup, im Browser öffnen (braucht Internet für die Champion-Bilder) |
 | `mockup/src/` | Quellen des Mockups |
 | `mockup/tests/` | Automatische Prüfung und Screenshot-Galerie |
+| `website/` | Die öffentliche Website (kommt noch), läuft über GitHub Pages aus diesem Repo |
 | `docs/entscheidungen.md` | Alle Vorgaben zu Aufbau und Aussehen |
 | `docs/riot.md` | Riots Regeln, Schlüssel, Antragstext |
 
@@ -30,8 +31,8 @@ Danach eine neue PowerShell öffnen:
 
 ```powershell
 gh auth login
-gh repo clone shiraayuki/tear-app
-cd tear-app
+gh repo clone shiraayuki/tear
+cd tear
 start mockup\tear-mockup.html
 ```
 

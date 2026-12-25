@@ -8,7 +8,8 @@ Mit dem User auf Deutsch sprechen, kurz und ohne Fachjargon. Oberfläche der App
 - Funktionen, die der User nicht bestätigt hat, gelten als Nein.
 - Den Riot-Schlüssel nie einchecken, ausgeben oder in die App einbauen. Er liegt in `.env`.
 - Die App fragt nie nach dem Riot-Passwort.
-- Dieses Repo ist privat. Die Website liegt getrennt in `shiraayuki/tear`.
+- Es gibt nur ein Repo: `shiraayuki/tear`. App, Mockup und Website (`website/`) liegen zusammen darin.
+- Das Repo kann öffentlich werden: nichts Privates einchecken.
 - Commits mit der GitHub-noreply-Adresse, nicht mit einer privaten E-Mail.
 
 ## Nächster Schritt
