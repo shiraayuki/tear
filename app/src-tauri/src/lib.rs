@@ -66,6 +66,17 @@ fn recent(app: State<'_, App>) -> Value {
 async fn me(app: State<'_, App>) -> R<Option<Value>> {
     if let Some(l) = &app.lcu {
         if let Some(mut m) = l.me().await {
+            // Der Client kennt die rohe PUUID, Riots Schnittstelle eine je Schlüssel verschlüsselte.
+            // Darum über Name#Tag nachschlagen (danach aus dem Zwischenspeicher).
+            let (name, tag, platform) = (m["name"].as_str().unwrap_or_default().to_string(), m["tag"].as_str().unwrap_or_default().to_string(), m["platform"].as_str().unwrap_or_default().to_string());
+            let old = app.svc.db.kv_get("me").map(|x| x.0);
+            let same = old.as_ref().is_some_and(|o| o["name"] == m["name"] && o["tag"] == m["tag"] && o["platform"] == m["platform"]);
+            match app.svc.lookup(&name, &tag, &platform).await {
+                Ok(puuid) => m["puuid"] = json!(puuid),
+                // Ohne Netz: die schon bekannte ID weiter nutzen
+                Err(_) if same => m["puuid"] = old.unwrap()["puuid"].clone(),
+                Err(_) => return Ok(None),
+            }
             app.svc.db.kv_set("me", &m, service::now_ms());
             m["live"] = json!(true);
             return Ok(Some(m));
