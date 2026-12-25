@@ -86,7 +86,7 @@ export function errText(e: unknown) {
   if (c === 'forbidden') return 'Riot key expired';
   if (c === 'network') return 'No connection to Riot';
   if (c.startsWith('http_5')) return 'Riot API is down';
-  if (c === 'no_client') return 'Riot Client is not running';
+  if (c === 'no_client') return 'Client is not running';
   if (c === 'no_login') return 'Nobody is logged in';
   if (c === 'no_persist') return 'Tick “Stay signed in” and log in again';
   if (c === 'expired') return 'Login expired';

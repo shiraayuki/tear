@@ -62,7 +62,7 @@ export function route() {
 /** Profil, das Profile zeigt: das eigene, außer ein anderes ist gewählt */
 export const profSub = () => (S.view === 'profile' && S.sub) || (S.me ? `${S.me.platform}/${S.me.puuid}` : '');
 /** Fremde Profile gehören zu Search */
-export const navOf = () => (S.view === 'profile' && S.sub && (!S.me || !S.sub.endsWith('/' + S.me.puuid)) ? 'search' : S.view);
+export const navOf = () => (S.view === 'profile' && S.sub && !(S.me && S.sub.endsWith('/' + S.me.puuid)) && !S.accounts.some((a) => S.sub.endsWith('/' + a.puuid)) ? 'search' : S.view);
 
 /* Letzte 5 Suchen: Spieler und Champions */
 export type RecentItem = { k: 'p'; platform: string; puuid: string; name: string; tag: string; icon: number } | { k: 'c'; id: number };

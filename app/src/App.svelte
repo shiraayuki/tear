@@ -171,9 +171,9 @@
 <div id="app">
   <header id="bar" class="lens" bind:this={bar} data-tauri-drag-region>
     {#if S.me}
-      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" onclick={(e) => { e.stopPropagation(); quick = !quick; }}>{@html av(S.meIcon, S.me.name, 26)}<span class="cut" style="min-width:0"><b>{S.me.name}</b><span class="faint"> #{S.me.tag}</span>{#if S.meRank}<span class="muted" style="margin-left:10px;font-size:13px">{S.meRank}</span>{/if}</span>{@html ic('down')}</button></div>
+      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" onclick={() => (quick = !quick)}>{@html av(S.meIcon, S.me.name, 26)}<span class="cut" style="min-width:0"><b>{S.me.name}</b><span class="faint">&nbsp;#{S.me.tag}</span>{#if S.meRank}<span class="muted" style="margin-left:10px;font-size:13px">{S.meRank}</span>{/if}</span>{@html ic('down')}</button></div>
     {:else if S.accounts.length}
-      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} onclick={(e) => { e.stopPropagation(); quick = !quick; }}><b style="padding-left:8px">Tear</b>{@html ic('down')}</button></div>
+      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} onclick={() => (quick = !quick)}><b style="padding-left:8px">Tear</b>{@html ic('down')}</button></div>
     {:else}
       <span class="disp ttl" data-tauri-drag-region>Tear</span>
     {/if}
@@ -210,7 +210,7 @@
   <div class="pop" id="pop" role="menu" style="left:{qPos.left}px;top:{qPos.bottom + 6}px;width:300px">
     {#each S.accounts as a (a.puuid)}
       {@const r = rank(a.ranks.find((x) => x.q === 'solo'))}
-      <button class="mi" role="menuitemradio" aria-checked={isActive(a)} onclick={() => { quick = false; switchTo(a.puuid); }}>{@html av(a.icon, a.name, 30)}<span style="min-width:0">{a.name}<span class="faint"> #{a.tag}</span><small>{a.expired || !a.login ? 'Login expired' : r.none ? 'Unranked' : `${r.t}, ${r.lp} LP`}</small></span>{#if isActive(a)}<span class="chk">{@html ic('check')}</span>{/if}</button>
+      <button class="mi" role="menuitemradio" aria-checked={isActive(a)} onclick={() => { quick = false; switchTo(a.puuid); }}>{@html av(a.icon, a.name, 30)}<span style="min-width:0">{a.name}<span class="faint">&nbsp;#{a.tag}</span><small>{a.expired || !a.login ? 'Login expired' : r.none ? 'Unranked' : `${r.t}, ${r.lp} LP`}</small></span>{#if isActive(a)}<span class="chk">{@html ic('check')}</span>{/if}</button>
     {/each}
     {#if S.accounts.length}<hr>{/if}
     <button class="mi" role="menuitem" onclick={() => { quick = false; addAccount(); }}>{@html ic('plus')}<span>Add account</span></button>
@@ -218,4 +218,4 @@
     <button class="mi" role="menuitem" onclick={() => { quick = false; go('accounts'); }}>{@html ic('accounts')}<span>Manage accounts</span></button>
   </div>
 {/if}
-<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape') quick = false; }} />
+<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop,.acsw')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape') quick = false; }} />

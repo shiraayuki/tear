@@ -3,7 +3,7 @@
   import { S, go, platLabel, remember, recentSearches, type RecentItem } from '../lib/store.svelte';
   import { api, errText, type Profile } from '../lib/api';
   import { ic } from '../lib/icons';
-  import { av, ch, champ, champName, DD } from '../lib/parts';
+  import { av, ch, champ, champName, champKey, DD } from '../lib/parts';
   import { nf, pct, kr, kpt } from '../lib/fmt';
   import { meOf } from '../lib/stats';
   import MatchRow from './MatchRow.svelte';
@@ -32,10 +32,18 @@
     return { g: 'Recent', key: 'p' + x.puuid, i: av(x.icon, x.name, 32), t: x.name, tag: x.tag, s: platLabel(x.platform), run: () => openPlayer(x.platform, x.puuid, x.name, x.tag, x.icon) };
   };
 
+  /** Bekannte Spieler aus der Datenbank (zuletzt geöffnet), für die Suche ohne #Tag */
+  let known = $state<{ platform: string; puuid: string; name: string; tag: string; icon: number }[]>([]);
+  api.recent().then((L) => (known = L)).catch(() => {});
+
   const items = $derived.by(() => {
     const R: Item[] = [];
     const t = q.trim();
-    if (!t) return recentSearches.map(fromRecent).filter((x): x is Item => !!x);
+    if (!t) {
+      const L = recentSearches.map(fromRecent).filter((x): x is Item => !!x);
+      // Noch keine eigenen Suchen: die eigenen Accounts anbieten
+      return L.length ? L : S.accounts.slice(0, 5).map((a) => fromRecent({ k: 'p', platform: a.platform, puuid: a.puuid, name: a.name, tag: a.tag, icon: a.icon })!);
+    }
     const m = t.match(/^(.+?)\s*#\s*([^#\s][^#]*?)$/);
     if (m) {
       const [, name, tag] = m;
@@ -45,7 +53,18 @@
       });
     }
     const Q = norm(t.split('#')[0]);
-    for (const x of recentSearches) if (x.k === 'p' && norm(x.name).includes(Q) && !(m && norm(x.name) === norm(m[1]) && norm(x.tag) === norm(m[2]))) { const it = fromRecent(x); if (it) R.push({ ...it, g: 'Players' }); }
+    const seen = new Set<string>();
+    const pool: RecentItem[] = [
+      ...recentSearches,
+      ...S.accounts.map((a) => ({ k: 'p' as const, platform: a.platform, puuid: a.puuid, name: a.name, tag: a.tag, icon: a.icon })),
+      ...known.map((a) => ({ k: 'p' as const, ...a })),
+    ];
+    for (const x of pool) {
+      if (x.k !== 'p' || seen.has(x.puuid) || !norm(x.name).includes(Q) || (m && norm(x.name) === norm(m[1]) && norm(x.tag) === norm(m[2]))) continue;
+      seen.add(x.puuid);
+      const it = fromRecent(x);
+      if (it && R.filter((r) => r.g === 'Players').length < 6) R.push({ ...it, g: 'Players' });
+    }
     if (!m && S.dd) {
       const C = Object.entries(S.dd.champs).filter(([, [, n]]) => norm(n).includes(Q)).sort((a, b) => a[1][1].localeCompare(b[1][1])).slice(0, 6);
       for (const [id, [, n]] of C) R.push({ g: 'Champions', key: 'c' + id, i: ch(+id, 32), t: n, s: 'Champion', run: () => { remember({ k: 'c', id: +id }); openChamp(+id); } });
@@ -77,6 +96,8 @@
 
   /* ---------- Champion: nur echte Daten, also die eigenen Spiele ---------- */
   const cid = $derived(+S.sub || 0);
+  // Hintergrund: auf der Champion-Seite der Champion, auf der Suche keiner
+  $effect(() => { S.wall = cid ? champKey(cid) : null; });
   let mine = $state<Profile | null>(null);
   let open = $state<string | null>(null);
   let shown = $state(10);
@@ -131,7 +152,7 @@
           {#each S.platforms as [c, l] (c)}<option value={c}>{l}</option>{/each}
         </select>
       </div>
-      <div class={["sdrop", { on: items.length || err }]} id="sres" role="listbox" aria-label="Results">{#if err}<p class="err" role="alert">{err}</p>{/if}{#each items as it, i (it.key)}{#if i === 0 || items[i - 1].g !== it.g}<div class="gr">{it.g}</div>{/if}<button role="option" aria-selected="false" onclick={() => run(it)}>{#if busy === it.key}<span class="spin"></span>{:else}{@html it.i}{/if}<span class="sp cut"><b>{it.t}</b>{#if it.tag}<span class="faint"> #{it.tag}</span>{/if}</span><small>{it.s}</small></button>{/each}</div>
+      <div class={["sdrop", { on: items.length || err }]} id="sres" role="listbox" aria-label="Results">{#if err}<p class="err" role="alert">{err}</p>{/if}{#each items as it, i (it.key)}{#if i === 0 || items[i - 1].g !== it.g}<div class="gr">{it.g}</div>{/if}<button role="option" aria-selected="false" onclick={() => run(it)}>{#if busy === it.key}<span class="spin"></span>{:else}{@html it.i}{/if}<span class="sp cut"><b>{it.t}</b>{#if it.tag}<span class="faint">&nbsp;#{it.tag}</span>{/if}</span><small>{it.s}</small></button>{/each}</div>
     </div>
   </div>
 {/if}

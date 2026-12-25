@@ -14,6 +14,9 @@ export type Dlg =
 
 export const D = $state<{ d: Dlg | null }>({ d: null });
 
+let poll: ReturnType<typeof setInterval> | null = null;
+const stopPoll = () => { if (poll) clearInterval(poll); poll = null; };
+
 export const rid = (a: { name: string; tag: string }) => `${a.name} #${a.tag}`;
 
 /** Gerade entfernte Accounts, bis „Undo“ abgelaufen ist */
@@ -40,10 +43,13 @@ export async function switchTo(puuid: string, force = false) {
   const ph = S.game.phase;
   if (!force && (ph === 'ChampSelect' || ph === 'InProgress' || ph === 'GameStart' || ph === 'Reconnect'))
     return void (D.d = { k: 'leave', to: a, ingame: ph !== 'ChampSelect' });
+  stopPoll();
   D.d = { k: 'switch', to: a, step: 0 };
   try {
     await api.switchTo(puuid);
     D.d = null;
+    // Sofort als aktiv zeigen, nicht erst bei der nächsten Abfrage
+    S.me = { puuid: a.puuid, platform: a.platform, name: a.name, tag: a.tag, live: true };
     toast(`${rid(a)} is active`);
     S.look = puuid;
   } catch (e) {
@@ -54,9 +60,6 @@ export async function switchTo(puuid: string, force = false) {
   loadAccounts();
 }
 
-/* ---------- Hinzufügen und neu einloggen ---------- */
-let poll: ReturnType<typeof setInterval> | null = null;
-const stopPoll = () => { if (poll) clearInterval(poll); poll = null; };
 
 export function closeDlg() {
   stopPoll();
@@ -69,7 +72,8 @@ function waitLogin(relog?: Account) {
   poll = setInterval(async () => {
     const st = await api.rcState().catch(() => null);
     if (!st?.puuid || D.d?.k !== 'wait') return;
-    if (relog ? st.puuid !== relog.puuid : st.saved) return;
+    if (relog && st.puuid !== relog.puuid) return;
+    if (!relog && st.saved) { D.d.hint = 'This account is already saved. Log in with another one.'; return; }
     if (!st.persist) { D.d.hint = 'Tick “Stay signed in”, log out and log in again'; return; }
     stopPoll();
     if (relog) return saveLogin(true);

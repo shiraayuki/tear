@@ -47,9 +47,11 @@
         R.push({ g: 'Players', t, sub: `${platLabel(r.platform)}, ${rank(solo).t}`, i: av(r.icon, r.name, 28), f: () => openProfile(r.platform, r.puuid, r.name, r.tag, r.icon) });
       }
     }
+    const qs = q.trim().toLowerCase();
+    if (qs) for (const [v, t] of NAV) if (t.toLowerCase().startsWith(qs)) R.push({ g: 'Sections', t, sub: '', i: ic(v), f: () => { close(); go(v); } });
     if (q.trim() && !m && S.dd) for (const [id, [, n]] of Object.entries(S.dd.champs).sort((a, b) => a[1][1].localeCompare(b[1][1])).filter(([, [, n]]) => hit(n)).slice(0, 6))
       R.push({ g: 'Champions', t: n, sub: '', i: ch(+id, 28), f: () => { remember({ k: 'c', id: +id }); close(); go('search/' + id); } });
-    for (const [v, t] of NAV) if (!q || hit(t)) R.push({ g: 'Sections', t, sub: '', i: ic(v), f: () => { close(); go(v); } });
+    for (const [v, t] of NAV) if ((!q || hit(t)) && !(qs && t.toLowerCase().startsWith(qs))) R.push({ g: 'Sections', t, sub: '', i: ic(v), f: () => { close(); go(v); } });
     return R;
   });
 

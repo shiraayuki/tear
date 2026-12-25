@@ -62,8 +62,11 @@
   });
   let pick = $state(0);
   const myChamp = $derived(meCs?.champ || meCs?.intent || 0);
-  const sel = $derived(pick || myChamp || sugs[0]?.id || 0);
+  // Ein angeklickter Vorschlag gilt nur, bis du im Client etwas anderes wählst oder er weg ist
+  const sel = $derived((pick && !meCs?.champ && !taken.has(pick) ? pick : 0) || myChamp || sugs[0]?.id || 0);
   $effect(() => { if (kind !== 'draft') pick = 0; });
+  let lastMine = 0;
+  $effect(() => { const c = myChamp; untrack(() => { if (c !== lastMine) { lastMine = c; pick = 0; } }); });
 
   /** Runen aus dem letzten eigenen Spiel mit dem Champion */
   const page = $derived.by(() => {
@@ -88,7 +91,7 @@
     const front = c.reduce((s, x) => s + x[4] + (x[5].includes('Tank') ? 3 : x[5].includes('Fighter') ? 1 : 0), 0) / c.length;
     return { ad: Math.round((ad / (ad + ap || 1)) * 100), front: Math.max(1, Math.min(5, Math.round(front / 2))) };
   }
-  const tA = $derived(cs ? team(cs.my.map((p) => (p.cell === cs.me ? sel : p.champ || p.intent))) : null);
+  const tA = $derived(cs ? team(cs.my.map((p) => p.champ || p.intent)) : null);
   const tE = $derived(cs ? team(cs.their.map((p) => p.champ)) : null);
   const FRONT = ['', 'Very little frontline', 'Little frontline', 'Some frontline', 'Strong frontline', 'Very strong frontline'];
 
@@ -161,7 +164,7 @@
             {@const c = you ? sel || p.champ : p.champ || p.intent}
             <div class={['ds', you && 'me']}>
               <span class="row" data-tip={R}>{@html role(R)}<span class="sr">{R}</span></span>
-              <span style:opacity={!p.champ && c ? 0.55 : 1}>{@html ch(c || null, 52)}</span>
+              {@html ch(c || null, 52, !p.champ && c ? 'intent' : '')}
               <b class="nmx">{c ? champName(c) : 'Open'}{#if p.name}<small class="sub" style="display:block;font-weight:600">{p.name}</small>{/if}</b>
               <div class="cns"></div>
             </div>
@@ -225,13 +228,13 @@
                     <ul class="rnl">{#each p.perks.slice(4, 6) as y (y)}<li>{@html rune(y, 24)}<span class="cut">{runeName(y)}</span></li>{/each}</ul>
                     <div class="shd">{#each p.perks.slice(6, 9) as y, j (j)}{@html shard(y, 24)}{/each}</div>
                   {:else if p.puuid}
-                    <dl><div><dt>Win rate</dt><dd>{sr && sr.w + sr.l ? pct(sr.w, sr.w + sr.l) + '%' : '–'}{#if sr && sr.w + sr.l} <small>{sr.w + sr.l} games</small>{/if}</dd></div></dl>
+                    <dl><div><dt>Win rate</dt><dd>{sr && sr.w + sr.l ? pct(sr.w, sr.w + sr.l) + '%' : '–'}{#if sr && sr.w + sr.l}{' '}<small>{sr.w + sr.l} games</small>{/if}</dd></div></dl>
                     {#if R}
                       {@const main = mainRole(R)}
                       <div class="rls" role="img" aria-label="Roles in the last {x?.games} games: {R.map(([n, v]) => `${n} ${v}%`).join(', ')}">{#each R as [n, v] (n)}<span class={[n === main && 'main']} data-tip="{n}, {v}% of games">{@html role(n)}<b>{v}%</b></span>{/each}</div>
                     {/if}
                     <dl class="cst">
-                      {#if x?.champ}<div><dt>{champName(p.champ)}</dt><dd>{x.champ[0] ? pct(x.champ[1], x.champ[0]) + '%' : 'First game'}{#if x.champ[0]} <small>{x.champ[0]} of {x.games} games</small>{/if}</dd></div>{/if}
+                      {#if x?.champ}<div><dt>{champName(p.champ)}</dt><dd>{x.champ[0] ? pct(x.champ[1], x.champ[0]) + '%' : 'First game'}{#if x.champ[0]}{' '}<small>{x.champ[0]} of {x.games} games</small>{/if}</dd></div>{/if}
                       {#if x}<div><dt>Mastery</dt><dd>Lv {x.mastery[0] || 0} <small>{kpt(x.mastery[1] || 0)}</small></dd></div>{/if}
                     </dl>
                   {/if}

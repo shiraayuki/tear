@@ -84,9 +84,29 @@
 
   /* ---------- Menü „More“ ---------- */
   let more = $state<{ a: Account; x: number; y: number } | null>(null);
+  let pop = $state<HTMLElement>();
+  let moreBtn: HTMLElement | null = null;
   function openMore(a: Account, e: MouseEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    more = more?.a === a ? null : { a, x: r.right - 170, y: r.bottom + 6 };
+    moreBtn = e.currentTarget as HTMLElement;
+    const r = moreBtn.getBoundingClientRect();
+    more = more?.a === a ? null : { a, x: r.right, y: r.bottom + 6 };
+  }
+  // Nach dem Zeichnen ins Fenster schieben: rechtsbündig zum Knopf, bei Platzmangel nach oben
+  $effect(() => {
+    if (!more || !pop || !moreBtn) return;
+    const r = moreBtn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    (pop.querySelector('button') as HTMLElement | null)?.focus();
+  });
+  function closeMore(back = false) {
+    more = null;
+    if (back) moreBtn?.focus();
+  }
+  function menuKey(e: KeyboardEvent) {
+    const L = [...(pop?.querySelectorAll<HTMLElement>('button') ?? [])], i = L.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMore(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length]?.focus(); }
   }
 
   /* ---------- Ziehen zum Sortieren ---------- */
@@ -97,7 +117,7 @@
   }
 </script>
 
-<svelte:window onclick={(e) => { if (more && !(e.target as Element).closest('#pop,[data-more]')) more = null; }} />
+<svelte:window onclick={(e) => { if (more && !(e.target as Element).closest('#more,[data-more]')) more = null; }} onscroll={() => (more = null)} onresize={() => (more = null)} />
 
 {#if !S.accounts.length}
   <div class="first"><div>{@html ticon(64)}<h1>All your accounts in one place</h1><div class="row" style="margin-top:28px"><button class="btn pri" style="height:42px;padding:0 20px;font-size:15px" onclick={addAccount}>Add account</button></div></div></div>
@@ -150,7 +170,7 @@
         <button class="btn pri" onclick={addAccount}>{@html ic('plus')}Add account</button></header>
       <div role="table" aria-label="Accounts">
         <div class="ah" role="row">{#each ['<span class="sr">Move</span>', 'Account', 'Server', 'Status', 'Rank', 'Win rate', 'Last 20', '<span class="sr">Switch</span>', '<span class="sr">More</span>'] as h (h)}<span role="columnheader">{@html h}</span>{/each}</div>
-        <div class="al" role="rowgroup">
+        <div class="al" role="rowgroup" onscroll={() => (more = null)}>
           {#each S.accounts as a, i (a.puuid)}
             {@const ra = rank(solo(a))}
             {@const s = solo(a)}
@@ -187,7 +207,8 @@
 {/if}
 
 {#if more}
-  <div class="pop" id="pop" role="menu" style="left:{more.x}px;top:{more.y}px;width:170px">
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="pop" id="more" role="menu" tabindex="-1" bind:this={pop} style="left:{more.x}px;top:{more.y}px;min-width:170px" onkeydown={menuKey}>
     <button class="mi" role="menuitem" onclick={() => { const a = more!.a; more = null; go(`profile/${a.platform}/${a.puuid}`); }}>{@html ic('profile')}<span>Profile</span></button>
     <button class="mi loss" role="menuitem" onclick={() => { const a = more!.a; more = null; D.d = { k: 'remove', a, n: 0 }; }}>{@html ic('trash')}<span>Remove</span></button>
   </div>

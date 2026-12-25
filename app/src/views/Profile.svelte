@@ -147,6 +147,7 @@
             <label class="sr" for="mc">Champion</label>
             <select class="sel" id="mc" value={String(champ)} onchange={(e) => { champ = +e.currentTarget.value; shown = 10; }}>
               <option value="0">All champions</option>
+              {#if champ && !champsInMatches.includes(champ)}<option value={String(champ)}>{champName(champ)}</option>{/if}
               {#each champsInMatches as c (c)}<option value={String(c)}>{champName(c)}</option>{/each}
             </select>
           {/if}
@@ -160,7 +161,7 @@
         <tbody>{#each table as c (c.id)}{const ms = $derived(masteryOf(c.id))}
           <tr><td><button class="row" onclick={() => { tab = 'over'; q = 'all'; champ = c.id; shown = 10; }}>{@html ch(c.id, 38)}<b>{champName(c.id)}</b></button></td>
             <td><span class="wl"><i class="w" style="flex:{c.w}">{c.w}W</i><i class="n" style="flex:{c.g - c.w}">{c.g - c.w}L</i></span></td>
-            <td><b>{pct(c.w, c.g)}%</b> <span class="sub">{c.g} games</span></td>
+            <td><b>{pct(c.w, c.g)}%</b> <span class="sub">{c.g} {c.g === 1 ? 'game' : 'games'}</span></td>
             <td class="kt"><b>{kr(c.k, c.d, c.a)}</b><small class="nw">{nf(c.k / c.g, 1)} / {nf(c.d / c.g, 1)} / {nf(c.a / c.g, 1)}</small></td>
             <td class="num">{nf(c.cs / c.min, 1)}</td>
             <td class="num">{#if ms}<b>{kpt(ms[2])}</b> <span class="sub">Lv {ms[1]}</span>{:else}<span class="faint">–</span>{/if}</td></tr>
@@ -220,7 +221,7 @@
 {:else}
   <div class="page"><h1 class="sr">Profile</h1>
     <section class="panel empty">{@html ic(err ? 'off' : 'profile')}<h2>{err || 'Start League to see your profile'}</h2>
-      <div class="row wrap" style="margin-top:8px">{#if err && profSub()}<button class="btn" onclick={() => load(profSub())}>{@html ic('refresh')}Try again</button>{/if}<a class="btn pri" href="#search">{@html ic('search')}Search</a></div>
+      <div class="row wrap" style="margin-top:8px">{#if err && err !== 'Player not found' && profSub()}<button class="btn" onclick={() => load(profSub())}>{@html ic('refresh')}Try again</button>{/if}<a class="btn pri" href="#search">{@html ic('search')}Search</a></div>
     </section>
   </div>
 {/if}

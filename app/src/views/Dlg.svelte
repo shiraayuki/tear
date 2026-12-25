@@ -21,7 +21,7 @@
     if (d && !el.open) {
       if (d.k === 'copy') { what = ['k', 'g', 'i', 's']; to = S.accounts.filter((a) => a !== from).map((a) => a.puuid); }
       el.showModal();
-      tick().then(() => { lens(el, 'dlg'); (el.querySelector('[autofocus]') as HTMLElement | null ?? el.querySelector('.foot .pri, .foot button') as HTMLElement | null)?.focus(); });
+      tick().then(() => { lens(el, 'dlg'); ((el.querySelector('[autofocus]') ?? el.querySelector('.foot .pri') ?? el.querySelector('.foot button')) as HTMLElement | null)?.focus(); });
     } else if (!d && el.open) el.close();
   });
 
@@ -34,7 +34,7 @@
     try {
       await api.copySettings(t, what);
       closeDlg();
-      toast(`Copies to ${t.length} ${t.length === 1 ? 'account' : 'accounts'} at their next login`, 'Undo', () => { api.copyCancel(t); toast('Old settings kept'); });
+      toast(`Copying to ${t.length} ${t.length === 1 ? 'account' : 'accounts'} at next login`, 'Undo', () => { api.copyCancel(t); toast('Old settings kept'); });
     } catch (e) { toast(errText(e)); }
   }
   const toggle = (L: string[], v: string) => (L.includes(v) ? L.filter((x) => x !== v) : [...L, v]);
