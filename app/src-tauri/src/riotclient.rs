@@ -76,6 +76,11 @@ impl RiotClient {
         Some(r.json().await.unwrap_or(Value::Null))
     }
 
+    /// League über den laufenden, eingeloggten Riot Client starten.
+    pub async fn launch_league(&self) -> bool {
+        self.req(reqwest::Method::POST, "/product-launcher/v1/products/league_of_legends/patchlines/live").await.is_some()
+    }
+
     /// Eingeloggter Account im Riot Client: {name, tag, platform, persist}. None, wenn niemand eingeloggt ist.
     pub async fn current(&self) -> Option<Value> {
         let (a, loc, ses) = tokio::join!(

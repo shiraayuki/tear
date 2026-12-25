@@ -201,9 +201,15 @@ async fn live_player(app: State<'_, App>, puuid: String, platform: String, champ
     app.svc.live_player(&puuid, &platform, champ, deep).await
 }
 
+/// League starten: über den eingeloggten Riot Client, sonst den Riot Client selbst
 #[tauri::command]
-fn client_start() -> bool {
-    riotclient::start()
+async fn client_start(app: State<'_, App>) -> R<bool> {
+    if let Some(rc) = &app.rc {
+        if riotclient::running() && rc.current().await.is_some() {
+            return Ok(rc.launch_league().await);
+        }
+    }
+    Ok(riotclient::start())
 }
 
 /// Riot Client: Pfad, wenn gefunden

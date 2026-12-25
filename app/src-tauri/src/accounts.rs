@@ -186,6 +186,14 @@ impl Service {
                 let ok = cur["name"].as_str().map(str::to_lowercase) == target["name"].as_str().map(str::to_lowercase);
                 if ok {
                     self.db.set_expired(puuid, false);
+                    // League starten, bis der Client da ist (der Riot Client nimmt den Befehl erst nach dem Login an)
+                    for _ in 0..10 {
+                        if crate::lcu::running() {
+                            break;
+                        }
+                        rc.launch_league().await;
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                    }
                     return Ok(());
                 }
             } else if i > 40 && riotclient::running() && !riotclient::has_saved_login() {
