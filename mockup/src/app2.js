@@ -175,8 +175,46 @@ function vProfile(){
  ${L.length>S.shown?`<button class="btn more" data-a="mmore">Load more</button>`:''}</div></div></div>`;
 }
 
+/* ---------- Suche: Spieler und Champions ---------- */
+const roleOf=n=>ROLES.find(R=>BYROLE[R].includes(n));
+const champs=()=>Object.keys(CH).sort();
+/* Werte aller Spieler eines Patches (kommen später vom eigenen Server) */
+const cstat=(n,R)=>{const h=hash(n+(R||''));return{wr:47+h%60/10,pr:1.5+(h>>>6)%140/10,br:(h>>>12)%260/10,g:4000+(h>>>3)%60000}};
+const navOf=()=>S.view==='profile'&&S.sub&&!acc(S.sub)?'search':S.view;
+/* Letzte 5 Suchen: Spieler als p:id, Champions als c:Name */
+const recentItem=k=>{const [t,v]=[k[0],k.slice(2)];if(t==='p'){const g=guestById(v);return g&&{h:'profile/'+g.id,i:av(g,32),t:`<b>${esc(g.name)}</b><span class="faint"> #${esc(g.tag)}</span>`,s:`${g.region}, ${rank(g.abs).t}`}}return CH[v]&&{h:'search/'+encodeURIComponent(v),i:ch(v,32),t:`<b>${v}</b>`,s:roleOf(v)||'Champion'}};
+function srResults(){
+ const q=S.sq.trim(), n=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'\s.#]/g,''), Q=n(q);
+ const row=x=>`<a href="#${x.h}" role="option">${x.i}<span class="sp cut">${x.t}</span><small>${x.s}</small></a>`;
+ if(!Q){const R=S.recent.map(recentItem).filter(Boolean);return R.length?`<div class="gr">Recent</div>${R.map(row).join('')}`:''}
+ const P=POOL.filter(x=>n(x).includes(Q.split('#')[0]?n(q.split('#')[0]):Q)).slice(0,5).map(g=>recentItem('p:'+gid(g))), C=champs().filter(c=>n(c).includes(Q)).slice(0,5).map(c=>recentItem('c:'+c));
+ return (C.length?`<div class="gr">Champions</div>${C.map(row).join('')}`:'')+(P.length?`<div class="gr">Players</div>${P.map(row).join('')}`:'')||'<p class="sub" style="padding:14px 12px">Nothing found</p>';
+}
+function vSearch(){
+ if(S.champ) return vChamp(S.champ);
+ return `<div class="page shome"><h1 class="sr">Search</h1><div class="sbox"><div class="sq">${ic('search')}<input id="sq" value="${esc(S.sq)}" placeholder="Name#Tag or champion" role="combobox" aria-expanded="false" aria-controls="sres" aria-label="Search players and champions" autocomplete="off" spellcheck="false">${S.sq?`<button class="ib" data-a="sqclear" aria-label="Clear">${ic('x')}</button>`:''}</div><div class="sdrop" id="sres" role="listbox" aria-label="Results">${srResults()}</div></div></div>`;
+}
+function vChamp(n){
+ const Rs=ROLES.filter(R=>BYROLE[R].includes(n)), R=Rs.includes(S.crole)?S.crole:Rs[0]||'Mid', st=cstat(n,R), o=own(n), k=CKEY[n]||n;
+ const weak=(CNT[n]||BYROLE[R].filter(x=>x!==n).sort((a,b)=>hash(n+a)-hash(n+b)).slice(0,5).map((x,i)=>[x,2.8-i*.45])).map(([x,v])=>[x,50-v]);
+ const strong=BYROLE[R].filter(x=>x!==n&&!weak.some(w=>w[0]===x)).sort((a,b)=>hash(a+n)-hash(b+n)).slice(0,5).map((x,i)=>[x,50+3.1-i*.5]);
+ const mu=(t,L,c)=>`<section class="panel cl7" aria-label="${t}"><header><h2>${t}</h2></header>${L.map(([x,w])=>`<a href="#search/${encodeURIComponent(x)}">${ch(x,36)}<span class="sp" style="min-width:0"><b class="cut">${x}</b><small>${nf(cstat(x).g/9)} games</small></span><span class="num"><b class="${c}">${nf(w,1)}%</b><small>win rate</small></span></a>`).join('')}</section>`;
+ const mine=S.accounts.map(a=>[a,a.ch.find(c=>c[0]===n)]).filter(x=>x[1]);
+ const F=(l,v,s='')=>`<div><dt>${l}</dt><dd>${v}${s?` <small>${s}</small>`:''}</dd></div>`;
+ return `<div class="page"><section class="panel chd"><div class="art">${pic(`${DD}/cdn/img/champion/splash/${k}_0.jpg`)}</div>
+ <a class="btn sm bk" href="#search">${ic('left')}Search</a>
+ <div class="row" style="gap:18px;align-items:flex-end">${ch(n,76)}<div class="sp" style="min-width:0"><h1>${n}</h1><div class="row" style="margin-top:10px">${Rs.length>1?seg('crole',Rs.map(x=>[x,role(x)+x]),R,'Role'):`<span class="tag">${R}</span>`}</div></div>
+ <dl class="facts">${F('Win rate',nf(st.wr,1)+'%')}${F('Pick rate',nf(st.pr,1)+'%')}${F('Ban rate',nf(st.br,1)+'%')}${F('Your games',o.g?`${o.g}`:'None',o.g?`${nf(o.p)}%`:'')}</dl></div></section>
+ <div class="pg"><div class="col">
+  <section class="panel"><header><h2>Build</h2></header><div class="bld">${build(n,R,6).map(itm).join('')}</div><div class="row" style="margin-top:16px;gap:8px">${spellsOf(n,R).map(x=>spell(x,32)).join('')}</div></section>
+  <section class="panel"><header><h2>Runes</h2></header>${runeList(n,R)}<div class="row" style="margin-top:16px"><button class="btn" data-a="cimport">${ic('down')}Import runes</button></div></section>
+ </div><div class="col"><div class="mu2">${mu('Strong against',strong,'win')}${mu('Weak against',weak,'loss')}</div>
+  <section class="panel cl7" aria-label="Your accounts"><header><h2>Your accounts</h2></header>${mine.length?mine.map(([a,c])=>`<a href="#profile/${a.id}">${av(a,36)}<span class="sp" style="min-width:0"><b class="cut">${esc(a.name)}</b><small>${c[1]} games</small></span><span class="kt">${kdaT(c)}</span><span class="num"><b>${pct(c[2],c[1])}%</b><small>win rate</small></span></a>`).join(''):`<p class="sub">No games on ${n}</p>`}</section>
+ </div></div></div>`;
+}
+
 /* ---------- Einstellungen ---------- */
-const KEYS=[['Search','Ctrl K'],['Switch section','1 to 4'],['Switch account','W'],['Add account','N'],['Move account','Handle, then arrow keys'],['Close','Esc'],['Shortcuts','?']];
+const KEYS=[['Search','Ctrl K'],['Switch section','1 to 5'],['Switch account','W'],['Add account','N'],['Move account','Handle, then arrow keys'],['Close','Esc'],['Shortcuts','?']];
 const keyTable=()=>`<dl>${KEYS.map(([t,k])=>`<div class="opt" style="padding:10px 0"><dt class="sp">${t}</dt><dd><kbd>${k}</kbd></dd></div>`).join('')}</dl>`;
 function vSettings(){
  const sw=(k,t,s)=>`<div class="opt"><div><b id="o-${k}">${t}</b>${s?`<span class="sub">${s}</span>`:''}</div><button class="sw" role="switch" aria-checked="${S.opt[k]}" aria-labelledby="o-${k}" data-a="opt" data-v="${k}"></button></div>`, G=(t,h)=>`<section class="panel"><h2>${t}</h2>${h}</section>`;

@@ -6,12 +6,14 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Liquid-Glass-Stil, dunkel und weich, kräftige Schrift, kein Neon.
 - Leitmotiv „Stacken“, wie das Item Tear of the Goddess.
 - Eigene Titelleiste, Fensterknöpfe ohne Extra-Box, kein Tear-Icon im Rahmen.
-- Seitenleiste bis ganz unten, Einstellungen dort ganz unten. Punkte: Accounts, Game, Profile, Settings.
+- Titelleiste schmal (44 px) und Seitenleiste reichen bis an den Fensterrand, ohne Hintergrundstreifen daneben. Beide wirken wie eine Fläche, auch der Lichteffekt läuft über beide. Das Account-Bild sitzt in der Ecke über der Seitenleiste.
+- Glas nur auf Leisten, Menüs und Dialogen. Kacheln sind fast deckend. Inhalt läuft beim Scrollen unter der Titelleiste durch.
+- Seitenleiste bis ganz unten, Einstellungen dort ganz unten. Punkte: Accounts, Game, Profile, Search, Settings.
 - Kein unnötiger Text, keine Beschreibungen, keine „Coming soon“-Bereiche.
 - Kacheln sauber ausgerichtet, überall 10 px Abstand, keine sichtbaren Scrollleisten.
 - Echte Champion- und Item-Icons, kein Riot- oder League-Logo.
 - Sieg grün, Niederlage rot, Remake grau.
-- Suche nur als Knopf, der sich ausklappt.
+- Schnellsuche (Strg K) als Knopf, der sich ausklappt.
 - Das Mockup zeigt auch auf dem Handy immer die Desktop-Ansicht.
 
 ## Accounts
@@ -30,14 +32,20 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Klick auf eine Karte zeigt die Runen, Klick auf den Namen das Profil.
 
 ## Profile
+- Zeigt den eigenen eingeloggten Account. Läuft League nicht, den zuletzt eingeloggten.
 - Aufbau wie u.gg, auch für fremde Spieler. Queue- und Champion-Filter im Kopf, kein Muster-Filter.
+- Zwischen den Matches nur 5 px Abstand.
+
+## Search
+- Nur eine Suchleiste in der Mitte, nicht ganz breit. Beim Anklicken die letzten 5 Suchen, beim Tippen Champions und Spieler.
+- Fremde Profile öffnen sich unter Search.
+- Champion-Seite: Win-, Pick- und Ban-Rate, Build, Runen mit Import, Strong und Weak against in Prozent, eigene Accounts mit dem Champion. Werte aller Spieler brauchen den eigenen Server.
 
 ## Gestrichen
-Champion-Pool, Suche als festes Feld, Muster-Filter, Schild „Autofilled“, Auto ban, Auto lock in.
+Champion-Pool, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“, Auto ban, Auto lock in.
 
 ## Offen
 - Auto login für die ganze App oder je Account?
-- Weiterer Punkt in der Seitenleiste (Champions, Friends oder Stats)?
 - Bann-Phase und Fazit nach dem Spiel.
 
 ## Technik

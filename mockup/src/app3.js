@@ -1,5 +1,5 @@
 /* ---------- Rendern ---------- */
-const VIEWS={accounts:vAccounts,game:vGame,profile:vProfile,settings:vSettings};
+const VIEWS={accounts:vAccounts,game:vGame,profile:vProfile,search:vSearch,settings:vSettings};
 let lastKey='';
 const thPos={}, VH=()=>document.body.clientHeight;
 function render(){
@@ -11,7 +11,7 @@ function render(){
  main.style.setProperty('--sb',main.offsetWidth-main.clientWidth+'px'); edge();
  const al=$('#al'); if(al){al.style.paddingRight=9-(al.offsetWidth-al.clientWidth)+'px';if(key===lastKey)al.scrollTop=alY;const more=()=>al.classList.toggle('fade',al.scrollTop+al.clientHeight<al.scrollHeight-4);al.addEventListener('scroll',more,{passive:true});more()}
  thumbs(key===lastKey); lastKey=key; lens($('#bar'),'bar'); if(!solo)lens($('#nav'),'nav');
- document.title=solo?'Tear':`${NAV.find(n=>n[0]===S.view)[1]} – Tear`;
+ document.title=solo?'Tear':`${S.view==='search'&&S.champ?S.champ:NAV.find(n=>n[0]===navOf())[1]} – Tear`;
  drawGold();drawLp(); hideTip();
  if(fsel&&!inDlg){const n=$(fsel); if(n&&document.activeElement!==n) n.focus({preventScroll:true}); if(n?.closest('#al')) n.closest('.ar').scrollIntoView({block:'nearest'})}
 }
@@ -45,11 +45,16 @@ function lens(el,id){
   for(const [k,v] of Object.entries({x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
   f.innerHTML=`<feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="58" xChannelSelector="R" yChannelSelector="G"/>`}
  if(el.dataset.lens!==id){el.dataset.lens=id;lensRO.observe(el)}
- el.style.setProperty('--lens',`blur(${el.id==='bar'||el.id==='nav'?5:14}px) url(#lens-${id})`);
+ el.style.setProperty('--lens',`blur(${el.id==='bar'||el.id==='nav'?16:14}px) url(#lens-${id})`);
 }
 const lensRO=new ResizeObserver(L=>L.forEach(({target:t})=>{if(t.isConnected&&t.offsetWidth)lens(t,t.dataset.lens)}));
-document.addEventListener('pointermove',e=>{const l=e.target.closest?.('.lens');if(l){const r=l.getBoundingClientRect();l.style.setProperty('--mx',e.clientX-r.left+'px');l.style.setProperty('--my',e.clientY-r.top+'px')}},{passive:true});
+document.addEventListener('mouseout',e=>{if(!e.relatedTarget)document.documentElement.classList.remove('lit')});
+/* Titelleiste und Seitenleiste teilen sich einen Lichtfleck */
+document.addEventListener('pointermove',e=>{const l=e.target.closest?.('.lens'),fr=l&&(l.id==='bar'||l.id==='nav');document.documentElement.classList.toggle('lit',!!fr);
+ if(fr){for(const x of [$('#bar'),$('#nav')]){const r=x.getBoundingClientRect();x.style.setProperty('--mx',e.clientX-r.left+'px');x.style.setProperty('--my',e.clientY-r.top+'px')}return}
+ if(l){const r=l.getBoundingClientRect();l.style.setProperty('--mx',e.clientX-r.left+'px');l.style.setProperty('--my',e.clientY-r.top+'px')}},{passive:true});
 function route(){const [v,...r]=(location.hash.slice(1)||'accounts').split('/');const nv=v==='matches'?'profile':v==='draft'||v==='live'?'game':VIEWS[v]?v:'accounts',q=nv==='profile'&&r.join('/')||'',pid=q.split('-')[0]||null,mid=q.includes('-')?q:null,ns=pid&&pid!==S.active&&(acc(pid)||guestById(pid))?pid:null;
+ const nc=nv==='search'&&r.length?decodeURIComponent(r.join('/')):null; S.champ=nc&&CH[nc]?nc:null; const rk=ns&&guestById(ns)?'p:'+ns:S.champ?'c:'+S.champ:null; if(rk)S.recent=[rk,...S.recent.filter(x=>x!==rk)].slice(0,5);
  if(ns!==S.sub||S.view!==nv){S.mf={champ:'',q:'all'};S.shown=10;S.ptab='over';S.open=null} if(nv!=='accounts')S.look=null; S.view=nv;S.sub=ns;
  if(mid){S.open=mid;S.death=0;S.ptab='over';S.mf={champ:'',q:'all'};S.shown=Math.max(10,(+mid.split('-')[1]||0)+1)}
  const c=S.client, free=S.accounts.length&&!S.loading;
@@ -119,7 +124,7 @@ function cmdItems(q){
  const n=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f']/g,''), hit=s=>n(q).trim().split(/\s+/).every(w=>n(s).includes(w)), R=[];
  const add=(g,t,sub,i,f)=>{if(hit(t+' '+sub+' '+g))R.push({g,t,sub,i,f})};
  S.accounts.forEach(a=>add('Accounts',rid(a),a.id===S.active?'Active account':rank(a.abs).t,av(a,28),()=>{go('accounts');S.look=a.id;render()}));
- const cs=[...new Set(matches(acc()).map(m=>m.champ))]; cs.slice(0,q?20:3).forEach(c=>{const o=own(c);add('Champions',c,`${nf(o.p)}% win rate`,ch(c,28),()=>{go('profile');setTimeout(()=>{S.mf={champ:c,q:'all'};render()})})});
+ const cs=[...new Set(matches(acc()).map(m=>m.champ))]; (q?champs():cs.slice(0,3)).forEach(c=>{const o=own(c);add('Champions',c,o.g?`${nf(o.p)}% win rate`:'',ch(c,28),()=>go('search/'+encodeURIComponent(c)))});
  matches(acc()).slice(0,q?40:3).forEach(m=>add('Matches',`${m.champ} vs ${m.opp}`,`${res(m)[1]}, ${agoL(m.t)}`,ch(m.champ,28),()=>go('profile/'+m.id)));
  if(q)POOL.filter(hit).slice(0,8).forEach(x=>{const g=guest(x);add('Players',rid(g),`${g.region}, ${rank(g.abs).t}`,av(g,28),()=>go('profile/'+g.id))});
  NAV.forEach(([v,t])=>add('Sections',t,'',ic(v),()=>go(v)));
@@ -165,7 +170,7 @@ const ACT={
  tray(v,e){if(popA===e)return closePop(true);openPop(e,S.accounts.map(a=>mi('switch',a.id,esc(a.name),{i:av(a,28),r:'menuitemradio',on:a.id===S.active,sub:a.expired?'Login expired':rank(a.abs).t})).join('')+'<hr>'+mi('restore','','Open Tear',{i:ic('ext')}),{align:'right',w:250})},
  upd(){toast('Tear is up to date')},
  mclear(){S.mf={champ:'',q:'all'};render()}, mmore(){S.shown+=10;render()},
- mq(v){S.mf.q=v;S.shown=10;render()}, mch(v){S.mf.champ=S.mf.champ===v?'':v;S.shown=10;render()}, cshow(v){S.ptab='over';S.mf={champ:v,q:'all'};render()},
+ mq(v){S.mf.q=v;S.shown=10;render()}, srole(v){S.srole=v;render()}, crole(v){S.crole=v;render()}, sqclear(){S.sq='';render();$('#sq')?.focus()}, cimport(){toast('Runes imported')}, mch(v){S.mf.champ=S.mf.champ===v?'':v;S.shown=10;render()}, cshow(v){S.ptab='over';S.mf={champ:v,q:'all'};render()},
  mtab(v){S.mtab=v;render()}, ptab(v){S.ptab=v;render()}, csort(v){S.cs=[v,S.cs[0]===v?-S.cs[1]:v==='n'?1:-1];render()},
  mopen(v){S.open=S.open===v?null:v;S.death=0;render()}, gop(v){closePop();go('profile/'+v)},
  mcheck(){S.checking=true;render();setTimeout(()=>{S.checking=false;S.upd=prof().id;render()},1400)},
@@ -187,7 +192,8 @@ document.addEventListener('click',e=>{
  const row=e.target.closest('.ar'); if(row&&!e.target.closest('button,a')) ACT.look(row.dataset.id);
 });
 document.addEventListener('change',e=>{const c=e.target.dataset?.c,v=e.target.value;if(c==='mchamp'){S.mf.champ=v;S.shown=10}else return;render()});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){cmdI=0;cmdDraw()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){cmdI=0;cmdDraw()}else if(t.id==='sq'){const had=!!S.sq;S.sq=t.value;if(had!==!!S.sq){render();const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}else $('#sres').innerHTML=srResults()}});
+document.addEventListener('focusin',e=>{const i=$('#sq');if(i)i.setAttribute('aria-expanded',String(!!e.target.closest?.('.sbox')))});
 $('#dlg').addEventListener('cancel',e=>{e.preventDefault();closeDlg(true)});
 document.addEventListener('keydown',e=>{
  const k=e.key, el=document.activeElement, typing=el.matches('input:not([type=range]),select,textarea');
@@ -197,9 +203,10 @@ document.addEventListener('keydown',e=>{
   const I=$$('.mi',pop),i=I.indexOf(el),j={ArrowDown:i+1,ArrowUp:i-1,Home:typing?null:0,End:typing?null:I.length-1}[k];if(j!=null&&I.length){e.preventDefault();I[(j+I.length)%I.length].focus()}
   if(typing&&k==='Enter'&&I[0])I[0].click();return}
  if(el.dataset.grip&&(k==='ArrowUp'||k==='ArrowDown')){e.preventDefault();const id=el.dataset.grip;const i=S.accounts.findIndex(a=>a.id===id),t=clamp(i+(k==='ArrowUp'?-1:1),0,accList().length-1);moveAcc(id,t);render();say(`${acc(id).name} moved to ${t+1}`);return}
- const list=el.closest('.seg,#sug,#ml'); if(list&&/^Arrow/.test(k)&&!e.ctrlKey){const I=$$('button,a',list),i=I.indexOf(el),d=k==='ArrowDown'||k==='ArrowRight'?1:-1,n=I[i+d];if(n){e.preventDefault();n.focus();if(list.id==='sug')n.click()}return}
+ if(el.id==='sq'&&(k==='ArrowDown'||k==='Enter')){const f=$('.sdrop a');if(f){e.preventDefault();k==='Enter'?f.click():f.focus()}return}
+ const list=el.closest('.seg,#sug,#ml,.sdrop'); if(list&&/^Arrow/.test(k)&&!e.ctrlKey){const I=$$('button,a',list),i=I.indexOf(el),d=k==='ArrowDown'||k==='ArrowRight'?1:-1,n=I[i+d];if(n){e.preventDefault();n.focus();if(list.id==='sug')n.click()}return}
  if(typing||dlg().open||e.ctrlKey||e.altKey||e.metaKey||!S.accounts.length||el.closest('svg')) return;
- if(/^[1-4]$/.test(k)) go(NAV[k-1][0]); else if(k.toLowerCase()==='w'){e.preventDefault();$('.acsw').click()} else if(k.toLowerCase()==='n') login(); else if(k==='?') help(); else if(k==='Escape'&&S.view==='profile'&&S.open){S.open=null;render()};
+ if(/^[1-5]$/.test(k)) go(NAV[k-1][0]); else if(k.toLowerCase()==='w'){e.preventDefault();$('.acsw').click()} else if(k.toLowerCase()==='n') login(); else if(k==='?') help(); else if(k==='Escape'&&S.view==='profile'&&S.open){S.open=null;render()};
 });
 
 /* Ziehen mit Pointer-Events, damit es in Tauris WebView ohne HTML5-Drag funktioniert */

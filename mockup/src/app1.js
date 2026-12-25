@@ -30,7 +30,7 @@ const role=r=>r?`<svg class="role" viewBox="0 0 34 34" fill="currentColor" aria-
 /* ---------- Zustand ---------- */
 const clone=a=>({...a,tags:[...a.tags]});
 const S={look:null,rn:new Set(),view:'accounts',sub:null,preview:'normal',accounts:BASE.map(clone),active:'nacht',client:'ready',api:'ok',loading:0,
- mf:{champ:'',q:'all'},shown:10,open:null,mtab:'score',ptab:'over',cs:['g',-1],upd:null,side:'blue',death:0,
+ mf:{champ:'',q:'all'},shown:10,sq:'',srole:'all',champ:null,crole:null,recent:['p:pmossgrave','c:Ahri','p:pfernbyte','c:Viego','p:pambergully'],open:null,mtab:'score',ptab:'over',cs:['g',-1],upd:null,side:'blue',death:0,
  draft:{locked:false,sel:null,t:27},w:{m:35,s:30,o:35},
  opt:{autostart:true,tray:true,notify:true,anim:true,wall:true,solid:false,accept:false,login:false,update:true},q:84,pop:false,icon:null,version:FALLBACK_VERSION,checking:false,retryIn:30,retryN:1};
 /* Auf der Accounts-Seite angesehener Account, unabhängig vom aktiven */
@@ -58,15 +58,15 @@ const lastSolo=a=>matches(a).find(m=>m.lp!=null);
 const empty=(i,h,p,b='')=>`<section class="panel empty">${ic(i)}<h2>${h}</h2>${p?`<p>${p}</p>`:''}${b?`<div class="row wrap" style="margin-top:8px">${b}</div>`:''}</section>`;
 
 /* ---------- Rahmen ---------- */
-const NAV=[['accounts','Accounts'],['game','Game'],['profile','Profile'],['settings','Settings']];
+const NAV=[['accounts','Accounts'],['game','Game'],['profile','Profile'],['search','Search'],['settings','Settings']];
 const PREV=[['normal','Normal'],['first','First start'],['loading','Loading'],['closed','Client closed'],['expired','Login expired'],['nomatches','No matches'],['queue','In queue'],['ingame','In game'],['red','In game, red side'],['idle','No game running'],['api','Riot API down']];
 function frame(){
  const a=acc(), wc=`<div class="wc" role="group" aria-label="Window"><button data-a="min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button><button data-a="max" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="2.2"/></svg></button><button class="close" data-a="min" data-v="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="m2.5 2.5 7 7M9.5 2.5l-7 7"/></svg></button></div>`;
  if(S.pop) return $('#bar').innerHTML=`<span class="disp" style="padding-left:16px;font-size:16px">Live game</span><div class="wc"><button class="close" data-a="popclose" aria-label="Close"><svg viewBox="0 0 12 12"><path d="m2.5 2.5 7 7M9.5 2.5l-7 7"/></svg></button></div>`;
- $('#nav').innerHTML=NAV.map(([v,t],i)=>`<a href="#${v}" ${S.view===v?'aria-current="page"':''} data-tip="Key ${i+1}">${S.view===v?'<span class="th"></span>':''}${ic(v)}<span>${t}</span></a>`).join('');
+ const nv=navOf(); $('#nav').innerHTML=NAV.map(([v,t],i)=>`<a href="#${v}" ${nv===v?'aria-current="page"':''} data-tip="Key ${i+1}">${nv===v?'<span class="th"></span>':''}${ic(v)}<span>${t}</span></a>`).join('');
  if(!a) return $('#bar').innerHTML=`<span class="disp" style="padding-left:16px;font-size:16px">Tear</span><div class="rt">${wc}</div>`;
  const r=rank(a.abs);
- $('#bar').innerHTML=`<div data-tauri-drag-region><button class="acsw" data-a="quick" aria-haspopup="menu" aria-expanded="false" aria-label="Active account ${esc(rid(a))}, ${r.t}. Switch account">${av(a,36)}<span style="flex:1;min-width:0"><b class="cut" style="display:block;line-height:1.3">${esc(a.name)}<span class="faint"> #${esc(a.tag)}</span></b><span class="row" style="gap:8px;font-size:12.5px;line-height:1.3;color:var(--muted)"><span class="nw">${r.t}${r.none?'':`, ${r.lp} LP`}</span></span></span>${ic('down')}</button></div>
+ $('#bar').innerHTML=`<div data-tauri-drag-region><button class="acsw" data-a="quick" aria-haspopup="menu" aria-expanded="false" aria-label="Active account ${esc(rid(a))}, ${r.t}. Switch account">${av(a,26)}<span class="cut" style="min-width:0"><b>${esc(a.name)}</b><span class="faint"> #${esc(a.tag)}</span><span class="muted" style="margin-left:10px;font-size:13px">${r.t}${r.none?'':`, ${r.lp} LP`}</span></span>${ic('down')}</button></div>
   <div class="rt" data-tauri-drag-region>${S.client==='closed'?`<button class="chip" data-a="cstart">${ic('power')}Start client</button>`:S.client==='starting'?`<span class="chip" role="status"><span class="spin"></span>Client is starting</span>`:''}${S.view==='game'&&S.client==='ingame'?`<button class="ib sbtn" data-a="popout" aria-label="Open in its own window" data-tip="Own window">${ic('ext')}</button>`:''}<button class="ib sbtn" data-a="palette" aria-label="Search" data-tip="Ctrl K">${ic('search')}</button>${wc}</div>`;
 }
 function banner(){
