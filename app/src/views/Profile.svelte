@@ -32,7 +32,12 @@
   onDestroy(() => { clearInterval(clock); unlisten.then((f) => f()); });
 
   /** Zeit bis zum fertig gezeichneten Profil */
-  const painted = (name: string, t0: number) => tick().then(() => requestAnimationFrame(() => api.metric(name, performance.now() - t0)));
+  const painted = (name: string, t0: number) => tick().then(() => requestAnimationFrame(() => {
+    const now = performance.now(), w = window as any;
+    api.metric(name, now - t0);
+    // Ab Enter in der Suche, mit Namenssuche
+    if (w.tearT0) { api.metric(name.replace('profile_', 'search_'), now - w.tearT0); w.tearT0 = 0; }
+  }));
 
   async function load(sub: string, force = false) {
     const [platform, puuid] = sub.split('/');

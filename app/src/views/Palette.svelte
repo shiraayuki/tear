@@ -59,6 +59,7 @@
     if (!it || busy >= 0) return;
     err = '';
     busy = i;
+    (window as any).tearT0 = performance.now();
     try { await it.f(); } catch (e) { err = errText(e); } finally { busy = -1; }
   }
 
