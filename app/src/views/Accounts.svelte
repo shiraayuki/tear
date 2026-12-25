@@ -4,7 +4,7 @@
   import { S, accOf, platLabel, DEV, go } from '../lib/store.svelte';
   import { api, type Account, type Match, type Profile } from '../lib/api';
   import { D, rid, isActive, switchTo, addAccount, relogin, move } from '../lib/acc.svelte';
-  import { av, emb, rank, rankAbs, ticon, champName, stack } from '../lib/parts';
+  import { av, emb, rank, rankAbs, ticon, champName, stack, TIERS } from '../lib/parts';
   import { ic } from '../lib/icons';
   import { pct, sg, dfmt, since, clamp } from '../lib/fmt';
   import { meOf, res, laneOpp } from '../lib/stats';
@@ -55,7 +55,33 @@
   let host = $state<HTMLElement>();
   let W = $state(0), H = $state(0);
   let hov = $state<number | null>(null);
-  const G = $derived(looked?.solo ?? []);
+  /** Rang als Zahl wie im Rust-Teil: Stufe mal 400, Division mal 100, plus LP */
+  const absOf = (r: { tier: string; div: string; lp: number }) => {
+    const t = TIERS.indexOf(r.tier);
+    if (t < 0) return null;
+    return t >= 7 ? 2800 + r.lp : t * 400 + (3 - ['I', 'II', 'III', 'IV'].indexOf(r.div)) * 100 + r.lp;
+  };
+  /* Echte Punkte, davor eine Schätzung aus den älteren Ranked-Spielen (gestrichelt):
+     vom ersten echten Stand rückwärts, je Spiel die bekannte LP-Änderung, sonst der Durchschnitt */
+  const series = $derived.by(() => {
+    if (!looked) return { G: [] as [number, number][], est: 0 };
+    const real = [...(looked.solo ?? [])];
+    const s = solo(looked), cur = s ? absOf(s) : null;
+    if (!real.length && cur != null) real.push([Date.now(), cur]);
+    if (!real.length) return { G: [] as [number, number][], est: 0 };
+    const [t0] = real[0];
+    let v = real[0][1];
+    const up = facts?.up ?? 21, dn = facts?.dn2 ?? -20;
+    const older = ranked(looked).filter((m) => m.start + m.dur * 1000 < t0).slice(0, 40);
+    const E: [number, number][] = [];
+    for (const m of older) {
+      v -= looked.lp[m.id] ?? (meOf(m, looked.puuid).win ? up : dn);
+      if (v < 0) break;
+      E.push([m.start, v]);
+    }
+    return { G: [...E.reverse(), ...real], est: E.length };
+  });
+  const G = $derived(series.G);
   const chart = $derived.by(() => {
     const n = G.length;
     if (n < 2 || H < 60 || W < 100) return null;
@@ -68,8 +94,13 @@
     const k = Math.min(6, n - 1), ticks: [number, string, string][] = [];
     for (let j = 0; j < k; j++) { const q = Math.round((j * (n - 1)) / k); ticks.push([X(q), dfmt(G[q][0]), j ? 'middle' : 'start']); }
     ticks.push([W - mr, dfmt(G[n - 1][0]), 'end']);
-    const line = 'M' + V.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('L');
-    return { n, V, X, Y, ml, mr, mt, PB, grid, ticks, line };
+    const pt = (i: number) => `${X(i).toFixed(1)} ${Y(V[i]).toFixed(1)}`;
+    const ke = series.est;
+    const line = 'M' + V.map((_, i) => pt(i)).join('L');
+    // Geschätzter Teil bis einschließlich zum ersten echten Punkt, danach durchgezogen
+    const dash = ke ? 'M' + V.slice(0, ke + 1).map((_, i) => pt(i)).join('L') : '';
+    const solid = ke < n - 1 ? 'M' + V.slice(ke).map((_, i) => pt(i + ke)).join('L') : '';
+    return { n, V, X, Y, ml, mr, mt, PB, grid, ticks, line, dash, solid, ke };
   });
   function hover(e: PointerEvent) {
     if (!chart || !host) return;
@@ -152,7 +183,8 @@
             {#each c.grid as [y, t] (y)}<line x1={c.ml} x2={W - c.mr} y1={y} y2={y} stroke="rgba(255,255,255,.1)" /><text x={c.ml - 12} y={y + 4} text-anchor="end">{t}</text>{/each}
             {#each c.ticks as [x, t, a], i (i)}<text {x} y={H - 5} text-anchor={a}>{t}</text>{/each}
             <path d="{c.line}L{c.X(c.n - 1)} {c.PB}L{c.ml} {c.PB}Z" fill="url(#lpf)" />
-            <path d={c.line} fill="none" stroke="#7FB0FF" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+            {#if c.dash}<path d={c.dash} fill="none" stroke="#7FB0FF" stroke-opacity=".75" stroke-width="2.4" stroke-dasharray="5 6" stroke-linejoin="round" stroke-linecap="round" />{/if}
+            {#if c.solid}<path d={c.solid} fill="none" stroke="#7FB0FF" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />{/if}
             <circle cx={c.X(c.n - 1)} cy={c.Y(e)} r="5" fill="#fff" stroke="#4C8DFF" stroke-width="2.5" />
             {#if hov != null}<line class="xh" x1={c.X(hov)} x2={c.X(hov)} y1={c.mt} y2={c.PB} stroke="#C6D2E6" />{/if}
           </svg>
@@ -161,7 +193,7 @@
             {@const ra = rankAbs(v)}
             {@const d = hov ? v - c.V[hov - 1] : 0}
             {@const x = c.X(hov)}
-            <div class="ctip" style="left:{x + 200 > W ? x - 190 : x + 14}px;top:{c.mt}px"><span class="muted">{dfmt(G[hov][0])}</span><div>{ra.t}<b>{ra.lp} LP</b></div>{#if hov}<div>Change<b class={d < 0 ? 'loss' : 'win'}>{sg(d)}</b></div>{/if}</div>
+            <div class="ctip" style="left:{x + 200 > W ? x - 190 : x + 14}px;top:{c.mt}px"><span class="muted">{dfmt(G[hov][0])}{hov < c.ke ? ', estimated' : ''}</span><div>{ra.t}<b>{ra.lp} LP</b></div>{#if hov}<div>Change<b class={d < 0 ? 'loss' : 'win'}>{sg(d)}</b></div>{/if}</div>
           {/if}
         {:else}
           <p class="sub" style="padding-top:12px">The LP history starts with the next ranked game.</p>

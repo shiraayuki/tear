@@ -292,6 +292,17 @@ impl Db {
     }
 
     /// Verlauf als [[Zeit, abs], …], älteste zuerst.
+    /// Punkt vom Server übernehmen, außer Tear kennt diesen Stand (gleiche Siege und Niederlagen) schon.
+    pub fn lp_merge(&self, puuid: &str, q: &str, t: i64, abs: i64, w: i64, l: i64) {
+        let _ = self.c().execute(
+            "INSERT INTO lp(puuid, t, q, abs, w, l) SELECT ?1,?2,?3,?4,?5,?6 WHERE NOT EXISTS (SELECT 1 FROM lp WHERE puuid=?1 AND q=?3 AND w=?5 AND l=?6)",
+            params![puuid, t, q, abs, w, l],
+        );
+    }
+    pub fn match_lp_merge(&self, id: &str, puuid: &str, d: i64) {
+        let _ = self.c().execute("INSERT OR IGNORE INTO match_lp(id, puuid, d) VALUES (?1,?2,?3)", params![id, puuid, d]);
+    }
+
     pub fn lp_hist(&self, puuid: &str, q: &str) -> Vec<Value> {
         let c = self.c();
         let mut st = c.prepare("SELECT t, abs FROM lp WHERE puuid=?1 AND q=?2 ORDER BY t").unwrap();

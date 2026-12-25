@@ -31,6 +31,10 @@ impl Db {
                win INTEGER NOT NULL, opp INTEGER NOT NULL, runes TEXT NOT NULL, items TEXT NOT NULL, spells TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS bans(match TEXT NOT NULL, patch TEXT NOT NULL, champ INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS track(puuid TEXT PRIMARY KEY, platform TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS lp(puuid TEXT NOT NULL, t INTEGER NOT NULL, q TEXT NOT NULL, abs INTEGER NOT NULL, w INTEGER NOT NULL, l INTEGER NOT NULL);
+             CREATE INDEX IF NOT EXISTS lp_i ON lp(puuid, q, t);
+             CREATE TABLE IF NOT EXISTS match_lp(id TEXT NOT NULL, puuid TEXT NOT NULL, d INTEGER NOT NULL, PRIMARY KEY(id, puuid));
              CREATE INDEX IF NOT EXISTS picks_cp ON picks(champ, patch, pos);
              CREATE INDEX IF NOT EXISTS bans_cp ON bans(champ, patch);
              CREATE INDEX IF NOT EXISTS matches_p ON matches(patch);
@@ -57,6 +61,37 @@ impl Db {
             let _ = t.execute("INSERT INTO players(puuid,tier) VALUES(?,?) ON CONFLICT(puuid) DO UPDATE SET tier=excluded.tier", [p, tier]);
         }
         let _ = t.commit();
+    }
+
+    /* ---------- LP-Verlauf der Accounts, die Tear meldet ---------- */
+    pub fn track(&self, puuid: &str, platform: &str) {
+        let _ = self.c().execute("INSERT OR REPLACE INTO track(puuid, platform) VALUES(?,?)", [puuid, platform]);
+    }
+    pub fn untrack(&self, puuid: &str) {
+        let _ = self.c().execute("DELETE FROM track WHERE puuid=?", [puuid]);
+    }
+    pub fn tracked(&self) -> Vec<(String, String)> {
+        let c = self.c();
+        let mut s = c.prepare("SELECT puuid, platform FROM track").unwrap();
+        s.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().flatten().collect()
+    }
+    pub fn lp_last(&self, puuid: &str, q: &str) -> Option<(i64, i64, i64)> {
+        self.c().query_row("SELECT abs, w, l FROM lp WHERE puuid=? AND q=? ORDER BY t DESC LIMIT 1", [puuid, q], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().ok().flatten()
+    }
+    pub fn lp_add(&self, puuid: &str, q: &str, t: i64, abs: i64, w: i64, l: i64) {
+        let _ = self.c().execute("INSERT INTO lp(puuid,t,q,abs,w,l) VALUES(?,?,?,?,?,?)", params![puuid, t, q, abs, w, l]);
+    }
+    pub fn set_match_lp(&self, id: &str, puuid: &str, d: i64) {
+        let _ = self.c().execute("INSERT OR REPLACE INTO match_lp(id,puuid,d) VALUES(?,?,?)", params![id, puuid, d]);
+    }
+    /// Punkte ab `since` (ms): [t, q, abs, w, l], dazu alle LP-Änderungen je Spiel
+    pub fn lp_hist(&self, puuid: &str, since: i64) -> (Vec<(i64, String, i64, i64, i64)>, Vec<(String, i64)>) {
+        let c = self.c();
+        let mut s = c.prepare("SELECT t,q,abs,w,l FROM lp WHERE puuid=? AND t>=? ORDER BY t").unwrap();
+        let p = s.query_map(params![puuid, since], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap().flatten().collect();
+        let mut s = c.prepare("SELECT id,d FROM match_lp WHERE puuid=?").unwrap();
+        let m = s.query_map([puuid], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().flatten().collect();
+        (p, m)
     }
 
     /// Mitspieler aus gesammelten Spielen: aktiv und auf ähnlichem Rang.

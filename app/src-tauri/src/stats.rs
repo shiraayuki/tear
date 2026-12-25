@@ -64,6 +64,20 @@ impl Stats {
         Ok(v)
     }
 
+    /// Account beim Server an- oder abmelden, damit er dessen LP rund um die Uhr aufzeichnet.
+    pub async fn track(&self, puuid: &str, platform: &str, remove: bool) -> R<()> {
+        let base = self.base.as_ref().ok_or("no_server")?;
+        self.http.post(format!("{base}/v1/track")).json(&serde_json::json!({ "puuid": puuid, "platform": platform, "remove": remove })).send().await.map_err(|_| "server_down")?;
+        Ok(())
+    }
+
+    /// LP-Verlauf vom Server, ohne Zwischenspeicher.
+    pub async fn lp(&self, puuid: &str) -> R<Value> {
+        let base = self.base.as_ref().ok_or("no_server")?;
+        let r = self.http.get(format!("{base}/v1/lp/{puuid}")).send().await.map_err(|_| "server_down")?;
+        r.json().await.map_err(|_| "server_down".into())
+    }
+
     pub async fn champ(&self, id: i64, pos: Option<String>) -> R<Value> {
         let q = pos.filter(|p| p.chars().all(|c| c.is_ascii_uppercase())).map(|p| format!("?pos={p}")).unwrap_or_default();
         self.get(&format!("/v1/champ/{id}{q}")).await

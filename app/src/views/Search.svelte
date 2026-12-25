@@ -98,8 +98,12 @@
 
   /* ---------- Champion: nur echte Daten, also die eigenen Spiele ---------- */
   const cid = $derived(+S.sub || 0);
-  // Hintergrund: auf der Champion-Seite der Champion, auf der Suche keiner
-  $effect(() => { S.wall = cid ? champKey(cid) : null; });
+  // Hintergrund: auf der Champion-Seite der Champion, auf der Suche dein meistgespielter
+  $effect(() => {
+    const id = cid, m = S.me;
+    if (id) S.wall = champKey(id);
+    else if (m) api.cached(m.puuid).then((p) => { if (!cid && p?.mastery?.[0]) S.wall = champKey(p.mastery[0][0]); }).catch(() => {});
+  });
   let mine = $state<Profile | null>(null);
   let open = $state<string | null>(null);
   let shown = $state(10);

@@ -149,8 +149,34 @@ async fn account_add_save(app: State<'_, App>) -> R<Value> {
 }
 
 #[tauri::command]
-fn account_remove(app: State<'_, App>, puuid: String) {
+async fn account_remove(app: State<'_, App>, puuid: String) -> R<()> {
+    let platform = app.svc.db.accounts().into_iter().find(|a| a["puuid"] == puuid.as_str()).and_then(|a| a["platform"].as_str().map(String::from));
     app.svc.remove_account(&puuid);
+    if let Some(p) = platform {
+        let _ = app.stats.track(&puuid, &p, true).await;
+    }
+    Ok(())
+}
+
+/// Accounts beim eigenen Server anmelden und dessen LP-Verlauf übernehmen (zeichnet auch auf,
+/// während Tear nicht läuft).
+async fn sync_lp(app: &App) {
+    for a in app.svc.db.accounts() {
+        let (Some(id), Some(pl)) = (a["puuid"].as_str(), a["platform"].as_str()) else { continue };
+        if app.stats.track(id, pl, false).await.is_err() {
+            return;
+        }
+        let Ok(v) = app.stats.lp(id).await else { continue };
+        for p in v["lp"].as_array().into_iter().flatten() {
+            let n = |i: usize| p[i].as_i64().unwrap_or(0);
+            app.svc.db.lp_merge(id, p[1].as_str().unwrap_or(""), n(0), n(2), n(3), n(4));
+        }
+        for m in v["m"].as_array().into_iter().flatten() {
+            if let (Some(mid), Some(d)) = (m[0].as_str(), m[1].as_i64()) {
+                app.svc.db.match_lp_merge(mid, id, d);
+            }
+        }
+    }
 }
 
 #[tauri::command]
@@ -310,7 +336,9 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(20)).await;
                 loop {
-                    h.state::<App>().svc.record_all().await;
+                    let a = h.state::<App>();
+                    a.svc.record_all().await;
+                    sync_lp(&a).await;
                     tokio::time::sleep(std::time::Duration::from_secs(300)).await;
                 }
             });

@@ -8,6 +8,7 @@
 mod api;
 mod collect;
 mod db;
+mod lp;
 mod riot;
 
 use std::sync::Arc;
@@ -53,6 +54,7 @@ async fn main() {
     let db = Arc::new(db::Db::open(&conf.db).expect("Datenbank"));
     let riot = Arc::new(riot::Riot::new(&conf));
     let state = Arc::new(api::State::new(db.clone()));
+    tokio::spawn(lp::run(db.clone(), riot.clone()));
     tokio::spawn(collect::run(conf.clone(), db.clone(), riot, state.clone()));
     let addr = format!("0.0.0.0:{}", conf.port);
     println!("Tear-Server auf {addr}, {} ab {}", conf.platform, conf.tiers[0]);

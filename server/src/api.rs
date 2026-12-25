@@ -2,7 +2,7 @@
 
 use crate::db::Db;
 use axum::extract::{Path, Query, State as S};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -117,6 +117,17 @@ struct PosQ {
     pos: Option<String>,
 }
 #[derive(Deserialize)]
+struct Track {
+    puuid: String,
+    platform: String,
+    #[serde(default)]
+    remove: bool,
+}
+#[derive(Deserialize)]
+struct SinceQ {
+    since: Option<i64>,
+}
+#[derive(Deserialize)]
 struct ListQ {
     c: String,
 }
@@ -135,6 +146,17 @@ pub fn router(st: Arc<State>) -> Router {
         }))
         .route("/v1/counters", get(|S(s): S<Arc<State>>, Query(q): Query<ListQ>| async move {
             Json(tokio::task::spawn_blocking(move || s.counters(&q.c)).await.unwrap_or(Value::Null))
+        }))
+        .route("/v1/track", post(|S(s): S<Arc<State>>, Json(t): Json<Track>| async move {
+            let ok = t.puuid.len() <= 100 && t.platform.len() <= 6 && t.platform.chars().all(|c| c.is_ascii_alphanumeric());
+            if ok {
+                if t.remove { s.db.untrack(&t.puuid) } else { s.db.track(&t.puuid, &t.platform) }
+            }
+            Json(json!({ "ok": ok }))
+        }))
+        .route("/v1/lp/{puuid}", get(|S(s): S<Arc<State>>, Path(p): Path<String>, Query(q): Query<SinceQ>| async move {
+            let (lp, m) = s.db.lp_hist(&p, q.since.unwrap_or(0));
+            Json(json!({ "lp": lp, "m": m }))
         }))
         .with_state(st)
 }
