@@ -47,10 +47,12 @@ Champion-Pool, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Mu
 ## Offen
 - Auto login: vorerst ein Schalter für die ganze App, nur in der Entwicklung sichtbar (wie Auto accept), bis Riot zustimmt.
 - Bann-Phase und Fazit nach dem Spiel.
-- Counter, Champion-Winrates und Build aller Spieler brauchen den eigenen Server. Bis dahin zeigt Game nur eigene Werte (Vorschläge und Runen aus den eigenen Spielen).
+- Server für alle Nutzer: der Pi läuft mit dem persönlichen Schlüssel nur für den User. Für eine öffentliche App braucht es den Production-Schlüssel und einen Server im Netz.
 
 ## Technik
 - Account-Wechsel: Tear speichert die „Stay signed in“-Sitzung des Riot Clients je Account, verschlüsselt mit Windows (DPAPI). Beim Wechsel Clients schließen, Sitzung zurücklegen, neu starten. Nie abmelden, das macht die gespeicherte Sitzung ungültig.
+- Eigener Server (`server/`, auf dem Raspberry Pi): sammelt Solo/Duo-Spiele ab Emerald auf EUW, folgt aktiven Mitspielern, behält drei Patches. Liefert Counter, Win-, Pick- und Ban-Rate, Build und Runen. Daten von u.gg oder anderen Seiten werden nicht übernommen.
+- Counter: bis zu 5 Champions mit über 50 % Winrate gegen den Champion, ab 5 Spielen. Gegnerrollen schätzt Tear aus der Hauptrolle des Champions.
 - LP-Verlauf: alle 5 Minuten und nach jedem Spiel die Ränge der eigenen Accounts.
 - Updates: Tag `v*` pushen, GitHub baut und signiert. Der private Signierschlüssel liegt nur außerhalb des Repos und als Secret `TAURI_SIGNING_PRIVATE_KEY`.
 - Rust und Tauri 2, Oberfläche TypeScript und Svelte. Automatische Updates.
