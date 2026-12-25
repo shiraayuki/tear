@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
-  import { S, NAV, route, go, saveOpt, navOf, accOf, DEV } from './lib/store.svelte';
+  import { S, NAV, route, go, saveOpt, navOf, accOf, DEV, PERSONAL } from './lib/store.svelte';
   import { api } from './lib/api';
   import { D, loadAccounts, switchTo, addAccount, isActive } from './lib/acc.svelte';
   import { checkUpdate } from './lib/update';
@@ -88,8 +88,8 @@
       const was = S.game.phase;
       S.game = g;
       if (was !== g.phase) onPhase(was, g.phase);
-      // Auto accept nur in der Entwicklung, bis Riot zustimmt
-      if (DEV && S.opt.accept && g.phase === 'ReadyCheck' && g.rc !== 'Accepted' && accepted !== String(g.inq)) { accepted = String(g.inq); api.accept(); }
+      // Auto accept nur in eigenen Builds, bis Riot zustimmt
+      if (PERSONAL && S.opt.accept && g.phase === 'ReadyCheck' && g.rc !== 'Accepted' && accepted !== String(g.inq)) { accepted = String(g.inq); api.accept(); }
     }
     gameT = setTimeout(pollGame, BUSY.includes(S.game.phase) || S.view === 'game' ? 1000 : 4000);
   }
@@ -142,7 +142,7 @@
     checkMe();
     loadAccounts().then(() => {
       // Auto login nur in der Entwicklung, bis Riot zustimmt: Riot Client mit dem letzten Account starten
-      if (DEV && S.opt.login && S.accounts.length) api.game().then((g) => { if (g.phase === 'Closed') api.clientStart(); });
+      if (PERSONAL && S.opt.login && S.accounts.length) api.game().then((g) => { if (g.phase === 'Closed') api.clientStart(); });
     });
     pollGame();
     const meT = setInterval(checkMe, 10_000);

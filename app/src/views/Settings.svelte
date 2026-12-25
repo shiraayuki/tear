@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getVersion } from '@tauri-apps/api/app';
-  import { S, DEV, type Opt } from '../lib/store.svelte';
+  import { S, DEV, PERSONAL, type Opt } from '../lib/store.svelte';
   import { api } from '../lib/api';
   import { checkUpdate } from '../lib/update';
   import { toast } from '../lib/ui';
@@ -42,7 +42,7 @@
   </section>
   <div class="page">
     <section class="panel"><h2>Game</h2>
-      {#if DEV}<div class="opt"><div><b id="o-accept">Auto accept</b></div><button class="sw" role="switch" aria-checked={S.opt.accept} aria-labelledby="o-accept" onclick={() => set('accept')}></button></div>{/if}
+      {#if PERSONAL}<div class="opt"><div><b id="o-accept">Auto accept</b></div><button class="sw" role="switch" aria-checked={S.opt.accept} aria-labelledby="o-accept" onclick={() => set('accept')}></button></div>{/if}
       <div class="opt"><div><b>Riot Client</b><span class="sub">{path ?? 'Not found'}</span></div><button class="btn sm" onclick={find}>Find again</button></div>
     </section>
     <section class="panel"><h2>Look</h2>

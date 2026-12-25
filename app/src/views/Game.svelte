@@ -3,7 +3,7 @@
   // Vorschläge und Runen aus den eigenen Spielen, Live-Spieler über Riots Spectator-Daten.
   // Counter und Winrates aller Spieler kommen vom eigenen Tear-Server, ohne ihn fehlen sie.
   import { onDestroy, untrack } from 'svelte';
-  import { S, DEV, go } from '../lib/store.svelte';
+  import { S, DEV, PERSONAL, go } from '../lib/store.svelte';
   import { api, errText, type ChampStats, type Counter, type CsPlayer, type LiveGame, type LiveStats, type Part, type Profile } from '../lib/api';
   import { beaters, ch, champ, champName, champKey, emb, rank, rune, runeName, setup, shard, spell, wr, DD, POS_OF, ROLE_OF } from '../lib/parts';
   import { ic, role } from '../lib/icons';
@@ -146,6 +146,9 @@
   let st = $state<Record<string, LiveStats>>({});
   let openRn = $state<Set<string>>(new Set());
   let liveT: ReturnType<typeof setTimeout>;
+  /** Seit wann Riot kein laufendes Spiel meldet. Nach 2 Minuten: wahrscheinlich Streamer-Modus */
+  let noLiveSince = 0;
+  let noLive = $state(false);
   async function loadLive() {
     clearTimeout(liveT);
     const m = S.me;
@@ -153,8 +156,13 @@
     try {
       const g = await api.live(m.puuid, m.platform);
       // Riot meldet laufende Spiele erst nach einer Weile
-      if (!g) { liveT = setTimeout(loadLive, 20_000); return; }
-      live = g; liveErr = '';
+      if (!g) {
+        noLiveSince ||= Date.now();
+        noLive = Date.now() - noLiveSince > 120_000;
+        liveT = setTimeout(loadLive, 20_000);
+        return;
+      }
+      live = g; liveErr = ''; noLive = false; noLiveSince = 0;
       for (const p of g.p) if (p.puuid) {
         const id = p.puuid;
         api.livePlayer(id, m.platform, p.champ, false).then((x) => { st[id] = { ...st[id], ...x }; })
@@ -162,7 +170,7 @@
       }
     } catch (e) { liveErr = errText(e); liveT = setTimeout(loadLive, 30_000); }
   }
-  $effect(() => { if (kind === 'live') untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; clearTimeout(liveT); }); });
+  $effect(() => { if (kind === 'live') untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
   onDestroy(() => clearTimeout(liveT));
   const sides = $derived.by(() => {
     if (!live) return [];
@@ -190,7 +198,7 @@
     <h2>{kind === 'found' ? (S.game.rc === 'Accepted' ? 'Match accepted' : 'Match found') : 'In queue'}</h2>
     {#if S.game.qname}<p class="muted">{S.game.qname}</p>{/if}
     {#if kind === 'found' && S.game.rc !== 'Accepted'}<button class="btn pri" style="height:44px;padding:0 34px" onclick={() => api.accept()}>Accept</button>{/if}
-    {#if DEV}<span class="swl"><b id="s-accept">Auto accept</b><button class="sw" role="switch" aria-checked={S.opt.accept} aria-labelledby="s-accept" onclick={() => (S.opt.accept = !S.opt.accept)}></button></span>{/if}
+    {#if PERSONAL}<span class="swl"><b id="s-accept">Auto accept</b><button class="sw" role="switch" aria-checked={S.opt.accept} aria-labelledby="s-accept" onclick={() => (S.opt.accept = !S.opt.accept)}></button></span>{/if}
   </section></div>
 {:else if kind === 'draft' && cs}
   <div class="page gp">
@@ -304,7 +312,7 @@
       {/each}
     </div>
   {:else}
-    <div class="page"><section class="panel empty">{@html ic('game')}<h2>In game</h2><p>{liveErr ? `${liveErr}. Trying again soon.` : 'Waiting for the game data from Riot.'}</p><div class="row wrap" style="margin-top:8px"><span class="spin"></span></div></section></div>
+    <div class="page"><section class="panel empty">{@html ic('game')}<h2>In game</h2><p>{liveErr ? `${liveErr}. Trying again soon.` : noLive ? 'Riot shares no data for this game. This happens in streamer mode.' : 'Waiting for the game data from Riot.'}</p>{#if !noLive}<div class="row wrap" style="margin-top:8px"><span class="spin"></span></div>{/if}</section></div>
   {/if}
 {:else}
   <div class="page"><section class="panel empty">{@html ic('game')}<h2>No game running</h2>

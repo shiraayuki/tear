@@ -40,6 +40,8 @@ export type Opt = { wall: boolean; solid: boolean; tray: boolean; notify: boolea
 
 /** Auto accept und Auto login nur in der Entwicklung, bis Riot zustimmt */
 export const DEV = import.meta.env.DEV;
+/** Eigene Builds (VITE_TEAR_PERSONAL=1 in app/.env.local): Auto accept und Auto login, bis Riot zustimmt */
+export const PERSONAL = DEV || import.meta.env.VITE_TEAR_PERSONAL === '1';
 
 export const accOf = (puuid?: string | null) => S.accounts.find((a) => a.puuid === puuid);
 
