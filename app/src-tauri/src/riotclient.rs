@@ -28,7 +28,7 @@ fn lockfile() -> Option<(u16, String)> {
 }
 
 pub fn running() -> bool {
-    lockfile().is_some()
+    lockfile().is_some_and(|(port, _)| crate::lcu::port_open(port))
 }
 
 pub fn install_path() -> Option<String> {

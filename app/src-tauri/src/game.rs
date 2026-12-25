@@ -52,10 +52,12 @@ impl Lcu {
     /// Zustand des Clients: phase (None, Lobby, Matchmaking, ReadyCheck, ChampSelect, InProgress, …),
     /// Queue, Wartezeit, Draft.
     pub async fn game_state(&self) -> Value {
-        let Some(fs) = self.call("/lol-gameflow/v1/session").await else {
+        // gameflow-phase antwortet immer, solange der Client bereit ist. Die Sitzung gibt es nur in Lobby und Spiel.
+        let Some(ph) = self.call("/lol-gameflow/v1/gameflow-phase").await else {
             return json!({"phase": if crate::lcu::running() { "Starting" } else { "Closed" }});
         };
-        let phase = fs["phase"].as_str().unwrap_or("None").to_string();
+        let phase = ph.as_str().unwrap_or("None").to_string();
+        let fs = if phase == "None" { Value::Null } else { self.call("/lol-gameflow/v1/session").await.unwrap_or(Value::Null) };
         let mut o = json!({"phase": phase, "queue": fs["gameData"]["queue"]["id"], "qname": fs["gameData"]["queue"]["description"]});
         match phase.as_str() {
             "Matchmaking" | "ReadyCheck" => {

@@ -32,9 +32,14 @@ fn lockfile() -> Option<(u16, String)> {
     Some((p[2].parse().ok()?, p[3].to_string()))
 }
 
-/// Läuft der League-Client?
+/// Läuft der League-Client? Die Lockfile bleibt nach dem Schließen manchmal liegen,
+/// darum zusätzlich prüfen, ob der Port antwortet.
 pub fn running() -> bool {
-    lockfile().is_some()
+    lockfile().is_some_and(|(port, _)| port_open(port))
+}
+
+pub fn port_open(port: u16) -> bool {
+    std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], port)), std::time::Duration::from_millis(150)).is_ok()
 }
 
 /// Region des Clients auf den Routing-Wert der Riot-API.
