@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tear, a desktop companion for League of Legends</title>
+<meta name="description" content="Tear is a Windows desktop companion for League of Legends players with more than one account of their own.">
+<meta name="theme-color" content="#090D16">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://shiraayuki.github.io/tear/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shiraayuki.github.io/tear/">
+<meta property="og:title" content="Tear">
+<meta property="og:description" content="A Windows desktop companion for League of Legends players with more than one account of their own.">
+<meta property="og:image" content="https://shiraayuki.github.io/tear/assets/img/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Tear accounts screen with a glass drop magnifying the LP history">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/touch-icon.png">
+<link rel="preload" href="assets/fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="drop-clip" clipPathUnits="objectBoundingBox"><path transform="scale(.01 .0076923)" d="M50 1.5C52.5 1.5 53.6 4 55 7C64 27 97 52 97 83A47 46 0 0 1 3 83C3 52 36 27 45 7C46.4 4 47.5 1.5 50 1.5Z"/></clipPath>
+    <symbol id="drop" viewBox="0 0 100 130"><path d="M50 1.5C52.5 1.5 53.6 4 55 7C64 27 97 52 97 83A47 46 0 0 1 3 83C3 52 36 27 45 7C46.4 4 47.5 1.5 50 1.5Z"/></symbol>
+  </defs>
+</svg>
+
+<header class="wrap top">
+  <a class="brand" href="./"><svg viewBox="0 0 100 130" aria-hidden="true"><use href="#drop"/></svg>Tear</a>
+  <nav aria-label="Sections">
+    <a href="#accounts">Accounts</a>
+    <a href="#champion-select">Champion select</a>
+    <a href="#live-game">Live game</a>
+    <a href="#profile">Profile</a>
+    <a href="#data">Data and privacy</a>
+  </nav>
+</header>
+
+<main>
+<section class="wrap hero" aria-labelledby="t">
+  <div class="fit">
+    <h1 id="t"><span>Every </span><span>game </span><span>stacks<span class="sr">.</span><svg class="dot" viewBox="0 0 100 130" aria-hidden="true"><use href="#drop"/></svg></span></h1>
+  </div>
+  <div class="lead">
+    <p>Tear is a Windows desktop companion for League of Legends players with more than one account of their own.</p>
+    <p><strong>In development, not released.</strong> The&nbsp;pictures show the design with example data.</p>
+  </div>
+  <div class="screen">
+    <picture>
+      <source media="(max-width:699px)" srcset="assets/img/accounts-phone-1120.avif" width="1120" height="1628">
+      <source media="(max-width:999px)" srcset="assets/img/accounts-tablet-2200.avif" width="2200" height="1800">
+      <img class="shot" src="assets/img/accounts-1440.avif" srcset="assets/img/accounts-1440.avif 1440w, assets/img/accounts-2880.avif 2880w" sizes="min(100vw, 1840px)" width="1440" height="900" fetchpriority="high" alt="Accounts screen. On top, the LP history of the active account rising from Gold II to Emerald II between September and December. Below it, a list of accounts with server, status, rank, win rate, last 20 games and a Switch button.">
+    </picture>
+    <div class="drop" aria-hidden="true"><div class="body">
+      <div class="water">
+        <picture><source media="(max-width:699px)" srcset="assets/img/accounts-phone-1120.avif"><source media="(max-width:999px)" srcset="assets/img/accounts-tablet-2200.avif"><img src="assets/img/accounts-2880.avif" alt=""></picture>
+        <picture><source media="(max-width:699px)" srcset="assets/img/accounts-phone-1120.avif"><source media="(max-width:999px)" srcset="assets/img/accounts-tablet-2200.avif"><img class="rim" src="assets/img/accounts-2880.avif" alt=""></picture>
+      </div>
+      <svg class="light" viewBox="0 0 100 130">
+        <defs>
+          <linearGradient id="edge" x1="0" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#CFE0FF" stop-opacity=".35"/><stop offset=".7" stop-color="#9CC1FF" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity=".85"/></linearGradient>
+          <radialGradient id="deep" cx=".5" cy=".6" r=".56"><stop offset=".62" stop-color="#050A16" stop-opacity="0"/><stop offset="1" stop-color="#050A16" stop-opacity=".62"/></radialGradient>
+          <radialGradient id="glow" cx=".62" cy=".97" r=".42"><stop offset="0" stop-color="#A9CBFF" stop-opacity=".42"/><stop offset="1" stop-color="#4C8DFF" stop-opacity="0"/></radialGradient>
+          <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.5"/></filter>
+        </defs>
+        <use href="#drop" fill="url(#deep)"/>
+        <use href="#drop" fill="url(#glow)"/>
+        <use class="tint" href="#drop"/>
+        <path d="M14 80C15 64 25 51 34 40" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round" opacity=".62" filter="url(#soft)"/>
+        <path d="M62 121C73 118.5 82 111 86.5 101" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".6" filter="url(#soft)"/>
+        <path d="M50 1.5C52.5 1.5 53.6 4 55 7C64 27 97 52 97 83A47 46 0 0 1 3 83C3 52 36 27 45 7C46.4 4 47.5 1.5 50 1.5Z" fill="none" stroke="url(#edge)"/>
+      </svg>
+    </div></div>
+  </div>
+</section>
+
+<section class="wrap accounts" id="accounts" aria-labelledby="h-accounts">
+  <h2 id="h-accounts">Accounts</h2>
+  <div>
+    <p>Your own accounts side by side, with server, rank, win rate and the last 20 games.</p>
+    <p>Tear records your LP over time, so the history grows with every game.</p>
+    <p>Switching uses the Riot Client’s own “Stay signed in” session.</p>
+  </div>
+</section>
+
+<section class="wrap draft" id="champion-select" aria-labelledby="h-draft">
+  <div class="text">
+    <h2 id="h-draft">Champion select</h2>
+    <div>
+      <p>Counters for each champion, with win rates. Several suggestions, compared by matchup and team composition. Rune pages that are imported when you click.</p>
+      <p class="key">The decision is always yours.</p>
+    </div>
+  </div>
+  <picture class="counters">
+    <source media="(max-width:699px)" srcset="assets/img/counters-phone-1000.avif" width="1000" height="829">
+    <img loading="lazy" src="assets/img/counters-1400.avif" srcset="assets/img/counters-700.avif 700w, assets/img/counters-1400.avif 1400w" sizes="(min-width:1000px) min(50vw, 920px), 100vw" width="1400" height="978" alt="Enemy team in champion select. Camille, Viego, Viktor and Nautilus are picked, one slot is open. Next to each pick, five counters with their win rate in that matchup.">
+  </picture>
+  <picture class="suggestions"><img loading="lazy" src="assets/img/suggestions-1400.avif" srcset="assets/img/suggestions-700.avif 700w, assets/img/suggestions-1400.avif 1400w" sizes="(min-width:1000px) min(50vw, 920px), (min-width:700px) 100vw, 660px" width="1400" height="592" alt="Five suggested champions: Vex, Ahri, Galio, Syndra and Orianna, each with an expected win rate, followed by the win rate against Viktor, with this team and by the player."></picture>
+  <picture class="runes"><img loading="lazy" src="assets/img/runes-760.avif" width="760" height="584" alt="A rune page for Vex with an Import button."></picture>
+  <picture class="check"><img loading="lazy" src="assets/img/teamcheck-700.avif" width="700" height="657" alt="Team check comparing damage type, frontline and engage of both teams."></picture>
+</section>
+
+<section class="wrap live" id="live-game" aria-labelledby="h-live">
+  <h2 id="h-live">Live game</h2>
+  <p>Public profile information for the players in your game: rank, win rate, main roles, mastery and runes. Hidden players stay hidden.</p>
+  <picture>
+    <source media="(max-width:699px)" srcset="assets/img/live-phone-1100.avif" width="1100" height="1134">
+    <source media="(max-width:999px)" srcset="assets/img/live-tablet-1576.avif" width="1576" height="1628">
+    <img loading="lazy" src="assets/img/live-2640.avif" srcset="assets/img/live-1440.avif 1440w, assets/img/live-2640.avif 2640w" sizes="min(100vw, 1840px)" width="2640" height="1628" alt="Champion cards for the players in a game, each with rank, win rate, share of games per role, champion record, mastery and recent results. The card of a hidden player shows only the champion.">
+  </picture>
+</section>
+
+<section class="wrap profile" id="profile" aria-labelledby="h-profile">
+  <div class="side">
+    <div class="text">
+      <h2 id="h-profile">Profile</h2>
+      <p>Ranked stats, champion stats, match history and match details for a Riot ID.</p>
+    </div>
+    <img loading="lazy" src="assets/img/ranked-608.avif" width="608" height="398" alt="Ranked Solo: Emerald II, 64 LP, 54% win rate. Ranked Flex: Emerald IV, 35 LP, 56% win rate.">
+    <img loading="lazy" src="assets/img/champions-608.avif" width="608" height="716" alt="Champion stats for Ahri, Syndra, Orianna, Vex, Viktor and Taliyah: CS per minute, KDA, win rate and games.">
+  </div>
+  <picture class="matches">
+    <source media="(max-width:699px)" srcset="assets/img/matches-phone-1100.avif" width="1100" height="1840">
+    <img loading="lazy" src="assets/img/matches-2012.avif" srcset="assets/img/matches-1006.avif 1006w, assets/img/matches-2012.avif 2012w" sizes="(min-width:1000px) min(76vw, 1400px), 100vw" width="2012" height="2020" alt="Match history. A summary of the last 20 games, then single matches with champion, score, items and players. One match is open and shows the scoreboard.">
+  </picture>
+</section>
+
+<section class="wrap data" id="data" aria-labelledby="h-data">
+  <h2 id="h-data">Data and privacy</h2>
+  <div class="panel not">
+    <h3>What Tear does not do</h3>
+    <ul>
+      <li>Show enemy cooldowns or anything else the game hides</li>
+      <li>Calculate MMR or ELO</li>
+      <li>Identify hidden players</li>
+      <li>Read game memory</li>
+    </ul>
+  </div>
+  <div class="panel own">
+    <h3>What happens to your data</h3>
+    <ul>
+      <li>Tear never asks for your password and never stores it.</li>
+      <li>Session data stays on your PC.</li>
+      <li>Riot API requests will go through Tear’s own backend, so the API key is never in the app.</li>
+      <li>Responses are cached and rate limits are respected.</li>
+    </ul>
+  </div>
+  <div class="panel from">
+    <h3>Where the data comes from</h3>
+    <dl>
+      <div><dt>ACCOUNT-V1</dt><dd>Riot ID lookup</dd></div>
+      <div><dt>SUMMONER-V4</dt><dd>Profile icon and level</dd></div>
+      <div><dt>LEAGUE-V4</dt><dd>Rank, LP, wins and losses</dd></div>
+      <div><dt>MATCH-V5</dt><dd>Match history, match details and champion win rates</dd></div>
+      <div><dt>CHAMPION-MASTERY-V4</dt><dd>Champion mastery</dd></div>
+      <div><dt>SPECTATOR-V5</dt><dd>Players and runes in the current game</dd></div>
+      <div><dt>Data Dragon</dt><dd>Names and images of champions, items and runes</dd></div>
+      <div><dt>League Client API</dt><dd>Client status, champion select, rune pages and game settings, locally on your PC. Riot does not officially support this API.</dd></div>
+    </dl>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>Tear isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</footer>
+</body>
+</html>

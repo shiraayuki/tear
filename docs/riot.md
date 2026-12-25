@@ -25,7 +25,7 @@ Beantragen: <https://developer.riotgames.com/app-type>
 Laut Riot gibt es beim Production-Schlüssel einen großen Rückstau, teils über 12 Monate.
 
 ## Antragstext (persönlicher Schlüssel)
-Name: Tear. Spiel: League of Legends. Turniere: No. URL: https://shiraayuki.github.io/tear/ (sobald die Website öffentlich ist).
+Name: Tear. Spiel: League of Legends. Turniere: No. URL: https://shiraayuki.github.io/tear/.
 
 ```
 Tear is a Windows desktop companion app for League of Legends players who own more than one account. It is currently in development. With this personal key it will only be used by me for development and testing, not by the public.
