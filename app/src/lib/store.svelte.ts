@@ -1,4 +1,4 @@
-import type { Me, Static } from './api';
+import type { Account, GameState, Me, Static } from './api';
 
 export type View = 'accounts' | 'game' | 'profile' | 'search' | 'settings';
 export const NAV: [View, string][] = [['accounts', 'Accounts'], ['game', 'Game'], ['profile', 'Profile'], ['search', 'Search'], ['settings', 'Settings']];
@@ -17,13 +17,31 @@ export const S = $state({
   meRank: '' as string,
   meIcon: 0,
   dd: null as Static | null,
-  opt: { wall: saved.wall ?? true, solid: saved.solid ?? false } as { wall: boolean; solid: boolean },
+  opt: {
+    wall: saved.wall ?? true, solid: saved.solid ?? false, tray: saved.tray ?? true, notify: saved.notify ?? true,
+    update: saved.update ?? true, accept: saved.accept ?? false, login: saved.login ?? false,
+  } as Opt,
+  /** Eigene Accounts in der gespeicherten Reihenfolge */
+  accounts: [] as Account[],
+  /** In Accounts oben angezeigter Account */
+  look: '' as string,
+  /** Zustand des League-Clients */
+  game: { phase: 'Closed' } as GameState,
+  /** Wechsel läuft: Schritt 0–2 */
+  switching: null as null | { to: string; step: number },
   /** Champion für den Hintergrund (Data-Dragon-ID) */
   wall: null as string | null,
   palette: false,
   platform: (localStorage.getItem('tear.platform') || 'euw1') as string,
   platforms: [] as [string, string][],
 });
+
+export type Opt = { wall: boolean; solid: boolean; tray: boolean; notify: boolean; update: boolean; accept: boolean; login: boolean };
+
+/** Auto accept und Auto login nur in der Entwicklung, bis Riot zustimmt */
+export const DEV = import.meta.env.DEV;
+
+export const accOf = (puuid?: string | null) => S.accounts.find((a) => a.puuid === puuid);
 
 export function saveOpt() {
   localStorage.setItem('tear.opt', JSON.stringify(S.opt));

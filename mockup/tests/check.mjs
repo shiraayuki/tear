@@ -12,7 +12,7 @@ async function part(n,fn){try{await fn()}catch(e){f++;console.log('FAIL',n,e.mes
 await part('Accounts',async()=>{
  await p.goto(U);await w(1500);
  ok('Kein Tear-Icon im Rahmen',!(await p.$('#bar .tear,#nav .tear,#main .tear')));
- ok('Account-Bild über der Seitenleiste',await p.evaluate(()=>{const a=$('#bar .acsw .av, #bar .acsw img')?.getBoundingClientRect(),n=$('#nav a svg').getBoundingClientRect();return !a||Math.abs((a.left+a.right)/2-(n.left+n.right)/2)<2}));
+ ok('Account ganz links, Fläche so breit wie der Inhalt',await p.evaluate(()=>{const b=$('#bar .acsw');if(!b)return true;const r=b.getBoundingClientRect(),c=[...b.children].reduce((w,e)=>w+e.getBoundingClientRect().width,0);return r.left<=8&&r.width<c+60}));
  ok('Favicon',/3070\.png/.test(await p.$eval('#fav',x=>x.href)));
  const g=await p.locator('[data-grip=nacht]').boundingBox();await p.mouse.move(g.x+10,g.y+10);await p.mouse.down();for(let i=1;i<=11;i++)await p.mouse.move(g.x+10,g.y+10+i*10);await p.mouse.up();
  ok('Drag: '+await order(),(await order()).startsWith('kalt,keks,nacht'));

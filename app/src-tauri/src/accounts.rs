@@ -1,0 +1,210 @@
+//! Eigene Accounts: speichern über die „Stay signed in“-Sitzung des Riot Clients, wechseln,
+//! und der LP-Verlauf, den Tear selbst aufzeichnet (Riot liefert keinen).
+
+use crate::riot::{platform, Prio};
+use crate::riotclient::{self, RiotClient};
+use crate::service::{now_ms, Service};
+use crate::{secret, slim};
+use serde_json::{json, Value};
+use std::time::Duration;
+use tauri::Emitter;
+
+type R<T> = Result<T, String>;
+
+const TIERS: [&str; 10] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
+
+/// Rang als eine Zahl: 400 je Stufe, 100 je Division, darüber LP. Ab Master zählen nur LP.
+pub fn abs_lp(tier: &str, div: &str, lp: i64) -> Option<i64> {
+    let t = TIERS.iter().position(|x| *x == tier)? as i64;
+    if t >= 7 {
+        return Some(2800 + lp);
+    }
+    let d = ["IV", "III", "II", "I"].iter().position(|x| *x == div)? as i64;
+    Some(t * 400 + d * 100 + lp)
+}
+
+impl Service {
+    /// Alle eigenen Accounts mit Rang, Bild und LP-Verlauf.
+    pub fn accounts(&self) -> Value {
+        let list: Vec<Value> = self
+            .db
+            .accounts()
+            .into_iter()
+            .map(|mut a| {
+                let id = a["puuid"].as_str().unwrap_or_default().to_string();
+                let p = self.db.player(&id);
+                a["icon"] = json!(p.as_ref().map(|p| p.icon).unwrap_or(0));
+                a["level"] = json!(p.as_ref().map(|p| p.level).unwrap_or(0));
+                a["ranks"] = self.db.ranks(&id).map(|r| r.0).unwrap_or(json!([]));
+                a["solo"] = Value::Array(self.db.lp_hist(&id, "solo"));
+                a["flex"] = Value::Array(self.db.lp_hist(&id, "flex"));
+                a["lp"] = self.db.match_lp(&id);
+                a
+            })
+            .collect();
+        Value::Array(list)
+    }
+
+    /// Fragt die Ränge eines Accounts ab und schreibt neue Stände in den Verlauf.
+    /// Hat sich genau ein Spiel geändert, bekommt das neueste Ranglistenspiel die LP-Änderung.
+    pub async fn record_lp(&self, puuid: &str, code: &str) -> R<()> {
+        let p = platform(code).ok_or("bad_platform")?;
+        let src = self.src()?.clone();
+        let raw = src.league(p, puuid, Prio::Low).await.map_err(|e| e.code())?;
+        let t = now_ms();
+        self.db.set_ranks(puuid, &slim::slim_ranks(&raw), t);
+        for e in raw.as_array().into_iter().flatten() {
+            let q = match e["queueType"].as_str() {
+                Some("RANKED_SOLO_5x5") => "solo",
+                Some("RANKED_FLEX_SR") => "flex",
+                _ => continue,
+            };
+            let Some(abs) = abs_lp(e["tier"].as_str().unwrap_or_default(), e["rank"].as_str().unwrap_or_default(), e["leaguePoints"].as_i64().unwrap_or(0)) else { continue };
+            let (w, l) = (e["wins"].as_i64().unwrap_or(0), e["losses"].as_i64().unwrap_or(0));
+            let last = self.db.lp_last(puuid, q);
+            if last.is_some_and(|(a, lw, ll, _)| a == abs && lw == w && ll == l) {
+                continue;
+            }
+            self.db.lp_add(puuid, q, t, abs, w, l);
+            // Genau ein neues Spiel: LP-Änderung dem neuesten Spiel dieser Queue zuordnen
+            if let Some((a0, w0, l0, t0)) = last {
+                if (w + l) - (w0 + l0) == 1 {
+                    let queue = if q == "solo" { 420 } else { 440 };
+                    if let Ok(ids) = src.match_ids(p, puuid, 0, 3).await {
+                        let ids: Vec<String> = serde_json::from_value(ids).unwrap_or_default();
+                        let _ = self.fetch_matches(p, puuid, &ids).await;
+                        let hit = self.db.matches(&ids).into_iter().find(|m| m["queue"] == queue && m["start"].as_i64().unwrap_or(0) + m["dur"].as_i64().unwrap_or(0) * 1000 >= t0 - 60_000);
+                        if let Some(m) = hit {
+                            self.db.set_match_lp(m["id"].as_str().unwrap_or_default(), puuid, abs - a0);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// LP aller Accounts aufzeichnen (im Hintergrund, alle paar Minuten).
+    pub async fn record_all(&self) {
+        for a in self.db.accounts() {
+            let (id, pl) = (a["puuid"].as_str().unwrap_or_default(), a["platform"].as_str().unwrap_or_default());
+            let _ = self.record_lp(id, pl).await;
+        }
+    }
+
+    /// Sicherung der ursprünglichen Sitzung, bevor Tear sie zum ersten Mal ändert.
+    fn backup_session(&self) {
+        if self.db.kv_get("rc_backup").is_none() {
+            if let Some(b) = riotclient::read_session().and_then(|b| secret::protect(&b)) {
+                self.db.kv_set("rc_backup", &json!(b), now_ms());
+            }
+        }
+    }
+
+    /// Wer ist im Riot Client eingeloggt, und ist das schon ein gespeicherter Account?
+    pub async fn rc_state(&self, rc: &RiotClient) -> R<Value> {
+        if !riotclient::running() {
+            return Ok(json!({"running": false}));
+        }
+        let Some(cur) = rc.current().await else { return Ok(json!({"running": true})) };
+        let (name, tag) = (cur["name"].as_str().unwrap_or_default(), cur["tag"].as_str().unwrap_or_default());
+        let code = cur["platform"].as_str().unwrap_or("euw1");
+        let puuid = self.lookup(name, tag, code).await?;
+        let saved = self.db.accounts().iter().any(|a| a["puuid"] == puuid.as_str());
+        Ok(json!({"running": true, "puuid": puuid, "name": name, "tag": tag, "platform": code, "persist": cur["persist"], "saved": saved}))
+    }
+
+    /// Sitzung des eingeloggten, gespeicherten Accounts auffrischen (Riot erneuert sie laufend).
+    async fn keep_session(&self, rc: &RiotClient) {
+        if let Ok(st) = self.rc_state(rc).await {
+            if let (Some(cur), true) = (st["puuid"].as_str(), st["saved"] == true && riotclient::has_saved_login()) {
+                if let Some(b) = riotclient::read_session().and_then(|b| secret::protect(&b)) {
+                    self.db.set_account_session(cur, &b);
+                }
+            }
+        }
+    }
+
+    /// „Add account“: Riot Client mit leerer Anmeldung starten, damit sich der neue Account einloggen kann.
+    /// Nicht abmelden: das würde die gespeicherte Sitzung des bisherigen Accounts ungültig machen.
+    pub async fn add_begin(&self, rc: &RiotClient) -> R<Value> {
+        self.backup_session();
+        let st = self.rc_state(rc).await?;
+        if st["puuid"].is_string() {
+            self.keep_session(rc).await;
+            riotclient::close_all().await;
+        }
+        riotclient::clear_session();
+        if !riotclient::running() {
+            riotclient::start();
+        }
+        Ok(st)
+    }
+
+    /// Speichert den eingeloggten Account mit seiner Sitzung (verschlüsselt).
+    pub async fn add_save(&self, rc: &RiotClient) -> R<Value> {
+        let st = self.rc_state(rc).await?;
+        let puuid = st["puuid"].as_str().ok_or("no_login")?.to_string();
+        if st["persist"] != true || !riotclient::has_saved_login() {
+            return Err("no_persist".into());
+        }
+        let sess = riotclient::read_session().and_then(|b| secret::protect(&b)).ok_or("no_session")?;
+        let code = st["platform"].as_str().unwrap_or("euw1").to_string();
+        self.db.save_account(&puuid, &code, st["name"].as_str().unwrap_or_default(), st["tag"].as_str().unwrap_or_default(), Some(&sess), now_ms());
+        let _ = self.refresh(&puuid, &code, false).await;
+        let _ = self.record_lp(&puuid, &code).await;
+        Ok(st)
+    }
+
+    pub fn remove_account(&self, puuid: &str) {
+        self.db.remove_account(puuid);
+    }
+
+    /// Wechsel: Sitzung des aktiven Accounts sichern, Clients schließen, Sitzung des Ziels
+    /// zurücklegen, Riot Client starten. Meldet die Schritte als Event "switch-step".
+    pub async fn switch(&self, rc: &RiotClient, puuid: &str) -> R<()> {
+        let target = self.db.accounts().into_iter().find(|a| a["puuid"] == puuid).ok_or("unknown")?;
+        let sess = self.db.account_session(puuid).and_then(|b| secret::unprotect(&b)).ok_or("expired")?;
+        self.backup_session();
+        let step = |i: u8| {
+            let _ = self.app.emit("switch-step", i);
+        };
+        step(0);
+        // Aktuelle Sitzung sichern: Riot erneuert sie, die gespeicherte wäre sonst bald alt
+        self.keep_session(rc).await;
+        riotclient::close_all().await;
+        step(1);
+        riotclient::write_session(&sess).map_err(|_| "write")?;
+        step(2);
+        if !riotclient::start() {
+            return Err("start".into());
+        }
+        // Warten, bis der Client eingeloggt ist. Bleibt er abgemeldet, ist die Sitzung abgelaufen.
+        for i in 0..90 {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            if let Some(cur) = rc.current().await {
+                let ok = cur["name"].as_str().map(str::to_lowercase) == target["name"].as_str().map(str::to_lowercase);
+                if ok {
+                    self.db.set_expired(puuid, false);
+                    return Ok(());
+                }
+            } else if i > 40 && riotclient::running() && !riotclient::has_saved_login() {
+                self.db.set_expired(puuid, true);
+                return Err("expired".into());
+            }
+        }
+        Err("timeout".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::abs_lp;
+    #[test]
+    fn abs() {
+        assert_eq!(abs_lp("IRON", "IV", 0), Some(0));
+        assert_eq!(abs_lp("DIAMOND", "IV", 61), Some(2461));
+        assert_eq!(abs_lp("MASTER", "I", 120), Some(2920));
+        assert_eq!(abs_lp("X", "I", 1), None);
+    }
+}

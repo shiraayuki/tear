@@ -1,8 +1,14 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { S, NAV, route, go, saveOpt, navOf } from './lib/store.svelte';
+  import { listen } from '@tauri-apps/api/event';
+  import { S, NAV, route, go, saveOpt, navOf, accOf, DEV } from './lib/store.svelte';
   import { api } from './lib/api';
+  import { D, loadAccounts, switchTo, addAccount, isActive } from './lib/acc.svelte';
+  import { checkUpdate } from './lib/update';
+  import { toast } from './lib/ui';
+  import { sg } from './lib/fmt';
+  import Dlg from './views/Dlg.svelte';
   import { ic } from './lib/icons';
   import { stack, ticon, av, rank } from './lib/parts';
   import { initTips, lens, wall, hideTip, reduced } from './lib/ui';
@@ -67,8 +73,58 @@
   // Eigener Account: beim Start und alle 10 s aus dem League-Client
   async function checkMe() {
     const m = await api.me().catch(() => null);
-    if (m?.puuid !== S.me?.puuid || m?.live !== S.me?.live) S.me = m;
+    if (m?.puuid !== S.me?.puuid || m?.live !== S.me?.live) { S.me = m; loadAccounts(); }
   }
+
+  /* ---------- Spielzustand: oft, solange etwas passiert, sonst selten ---------- */
+  const BUSY = ['Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect', 'Starting'];
+  const INGAME = ['GameStart', 'InProgress', 'Reconnect'];
+  let gameT: ReturnType<typeof setTimeout>;
+  let accepted = '';
+  async function pollGame() {
+    clearTimeout(gameT);
+    const g = await api.game().catch(() => null);
+    if (g) {
+      const was = S.game.phase;
+      S.game = g;
+      if (was !== g.phase) onPhase(was, g.phase);
+      // Auto accept nur in der Entwicklung, bis Riot zustimmt
+      if (DEV && S.opt.accept && g.phase === 'ReadyCheck' && g.rc !== 'Accepted' && accepted !== String(g.inq)) { accepted = String(g.inq); api.accept(); }
+    }
+    gameT = setTimeout(pollGame, BUSY.includes(S.game.phase) || S.view === 'game' ? 1000 : 4000);
+  }
+  function onPhase(was: string, now: string) {
+    if (now === 'None' || now === 'Lobby' || was === 'Closed') checkMe();
+    // Nach dem Spiel: LP aufzeichnen und Bescheid geben
+    if (INGAME.includes(was) && !INGAME.includes(now)) afterGame();
+  }
+  async function afterGame() {
+    const a = S.me && accOf(S.me.puuid);
+    if (!a) return;
+    const before = a.solo.at(-1)?.[1];
+    for (const wait of [15_000, 30_000, 60_000]) {
+      await new Promise((r) => setTimeout(r, wait));
+      await api.recordLp(a.puuid, a.platform);
+      await loadAccounts();
+      const now = accOf(a.puuid)?.solo.at(-1)?.[1];
+      if (now != null && now !== before) {
+        const d = before == null ? null : now - before;
+        if (S.opt.notify && d != null) notify(`${a.name}: ${sg(d)} LP`);
+        return;
+      }
+    }
+  }
+  async function notify(body: string) {
+    const n = await import('@tauri-apps/plugin-notification');
+    if (!(await n.isPermissionGranted()) && (await n.requestPermission()) !== 'granted') return;
+    n.sendNotification({ title: 'Tear', body });
+  }
+
+  /* ---------- Account-Menü in der Titelleiste ---------- */
+  let quick = $state(false);
+  let qBtn = $state<HTMLElement>();
+  const qPos = $derived(quick && qBtn ? qBtn.getBoundingClientRect() : null);
+  const meAcc = $derived(S.me ? accOf(S.me.puuid) : undefined);
   $effect(() => {
     const m = S.me;
     if (!m) { S.meIcon = 0; S.meRank = ''; return; }
@@ -83,7 +139,14 @@
   onMount(() => {
     initTips();
     checkMe();
+    loadAccounts().then(() => {
+      // Auto login nur in der Entwicklung, bis Riot zustimmt: Riot Client mit dem letzten Account starten
+      if (DEV && S.opt.login && S.accounts.length) api.game().then((g) => { if (g.phase === 'Closed') api.clientStart(); });
+    });
+    pollGame();
     const meT = setInterval(checkMe, 10_000);
+    const un = listen<string>('settings-copied', (e) => { const a = accOf(e.payload); if (a) toast(`Settings copied to ${a.name}`); });
+    if (S.opt.update) setTimeout(() => checkUpdate(false), 8000);
     route();
     addEventListener('hashchange', route);
     // Splash wie im Mockup, aber nur bis zum ersten Bild
@@ -99,7 +162,7 @@
       setTimeout(() => sp?.remove(), 250);
       api.ready().then((ms) => console.info('ready after', ms, 'ms'));
     }));
-    return () => clearInterval(meT);
+    return () => { clearInterval(meT); clearTimeout(gameT); un.then((f) => f()); };
   });
 </script>
 
@@ -108,11 +171,15 @@
 <div id="app">
   <header id="bar" class="lens" bind:this={bar} data-tauri-drag-region>
     {#if S.me}
-      <div data-tauri-drag-region><a class="acsw" href="#profile" aria-label="Your profile, {S.me.name} #{S.me.tag}">{@html av(S.meIcon, S.me.name, 26)}<span class="cut" style="min-width:0"><b>{S.me.name}</b><span class="faint"> #{S.me.tag}</span>{#if S.meRank}<span class="muted" style="margin-left:10px;font-size:13px">{S.meRank}</span>{/if}</span></a></div>
+      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" onclick={(e) => { e.stopPropagation(); quick = !quick; }}>{@html av(S.meIcon, S.me.name, 26)}<span class="cut" style="min-width:0"><b>{S.me.name}</b><span class="faint"> #{S.me.tag}</span>{#if S.meRank}<span class="muted" style="margin-left:10px;font-size:13px">{S.meRank}</span>{/if}</span>{@html ic('down')}</button></div>
+    {:else if S.accounts.length}
+      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} onclick={(e) => { e.stopPropagation(); quick = !quick; }}><b style="padding-left:8px">Tear</b>{@html ic('down')}</button></div>
     {:else}
       <span class="disp ttl" data-tauri-drag-region>Tear</span>
     {/if}
     <div class="rt" data-tauri-drag-region>
+      {#if S.accounts.length && S.game.phase === 'Closed'}<button class="chip" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
+      {:else if S.game.phase === 'Starting'}<span class="chip" role="status"><span class="spin"></span>Client is starting</span>{/if}
       <button class="ib sbtn" aria-label="Search" data-tip="Ctrl K" onclick={() => (S.palette = true)}>{@html ic('search')}</button>
       <div class="wc" role="group" aria-label="Window">
         <button aria-label="Minimize" onclick={() => win.minimize()}><svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg></button>
@@ -138,3 +205,17 @@
   </main>
 </div>
 {#if S.palette}<Palette />{/if}
+<Dlg />
+{#if quick && qPos}
+  <div class="pop" id="pop" role="menu" style="left:{qPos.left}px;top:{qPos.bottom + 6}px;width:300px">
+    {#each S.accounts as a (a.puuid)}
+      {@const r = rank(a.ranks.find((x) => x.q === 'solo'))}
+      <button class="mi" role="menuitemradio" aria-checked={isActive(a)} onclick={() => { quick = false; switchTo(a.puuid); }}>{@html av(a.icon, a.name, 30)}<span style="min-width:0">{a.name}<span class="faint"> #{a.tag}</span><small>{a.expired || !a.login ? 'Login expired' : r.none ? 'Unranked' : `${r.t}, ${r.lp} LP`}</small></span>{#if isActive(a)}<span class="chk">{@html ic('check')}</span>{/if}</button>
+    {/each}
+    {#if S.accounts.length}<hr>{/if}
+    <button class="mi" role="menuitem" onclick={() => { quick = false; addAccount(); }}>{@html ic('plus')}<span>Add account</span></button>
+    {#if S.me}<button class="mi" role="menuitem" onclick={() => { quick = false; go('profile'); }}>{@html ic('profile')}<span>Profile</span></button>{/if}
+    <button class="mi" role="menuitem" onclick={() => { quick = false; go('accounts'); }}>{@html ic('accounts')}<span>Manage accounts</span></button>
+  </div>
+{/if}
+<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape') quick = false; }} />

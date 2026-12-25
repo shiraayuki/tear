@@ -23,7 +23,7 @@ pub fn now_ms() -> i64 {
 pub struct Service {
     pub db: Arc<Db>,
     src: Option<Arc<dyn DataSource>>,
-    app: AppHandle,
+    pub(crate) app: AppHandle,
     locks: AMutex<HashMap<String, Arc<AMutex<()>>>>,
 }
 
@@ -42,7 +42,7 @@ impl Service {
         Self { db, src, app, locks: AMutex::new(HashMap::new()) }
     }
 
-    fn src(&self) -> R<&Arc<dyn DataSource>> {
+    pub(crate) fn src(&self) -> R<&Arc<dyn DataSource>> {
         self.src.as_ref().ok_or_else(|| RiotError::NoSource.code())
     }
 
@@ -90,7 +90,7 @@ impl Service {
     }
 
     /// Fehlende Matches laden, fertige nie doppelt.
-    async fn fetch_matches(&self, p: &Platform, puuid: &str, ids: &[String]) -> R<()> {
+    pub(crate) async fn fetch_matches(&self, p: &Platform, puuid: &str, ids: &[String]) -> R<()> {
         let src = self.src()?.clone();
         let missing: Vec<String> = ids.iter().filter(|id| !self.db.has_match(id)).cloned().collect();
         let total = missing.len();

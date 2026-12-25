@@ -7,6 +7,8 @@ use serde_json::{json, Map, Value};
 
 const DD: &str = "https://ddragon.leagueoflegends.com";
 const DAY_MS: i64 = 86_400_000;
+/// Erhöhen, wenn sich der Aufbau der gespeicherten Daten ändert.
+const FMT: i64 = 2;
 
 async fn get(http: &reqwest::Client, url: &str) -> Option<Value> {
     http.get(url).send().await.ok()?.error_for_status().ok()?.json().await.ok()
@@ -16,7 +18,7 @@ fn build(version: &str, champs: &Value, spells: &Value, runes: &Value) -> Value 
     let mut c = Map::new();
     for ch in champs["data"].as_object().into_iter().flat_map(|o| o.values()) {
         if let Some(k) = ch["key"].as_str() {
-            c.insert(k.to_string(), json!([ch["id"], ch["name"]]));
+            c.insert(k.to_string(), json!([ch["id"], ch["name"], ch["info"]["attack"], ch["info"]["magic"], ch["info"]["defense"], ch["tags"]]));
         }
     }
     let mut s = Map::new();
@@ -34,12 +36,12 @@ fn build(version: &str, champs: &Value, spells: &Value, runes: &Value) -> Value 
             }
         }
     }
-    json!({ "version": version, "champs": c, "spells": s, "runes": r })
+    json!({ "version": version, "fmt": FMT, "champs": c, "spells": s, "runes": r })
 }
 
 /// Liefert die gespeicherten Daten sofort. Ist ein Tag vergangen, wird im Hintergrund auf eine neue Version geprüft.
 pub async fn load(db: &Db, http: &reqwest::Client, allow_net: bool) -> Option<Value> {
-    let cached = db.kv_get("ddragon");
+    let cached = db.kv_get("ddragon").filter(|(v, _)| v["fmt"].as_i64() == Some(FMT));
     if let Some((v, t)) = &cached {
         if !allow_net || now_ms() - t < DAY_MS {
             return Some(v.clone());

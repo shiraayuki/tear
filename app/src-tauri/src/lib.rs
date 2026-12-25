@@ -1,9 +1,14 @@
+mod accounts;
 mod db;
 mod ddragon;
+mod game;
 mod lcu;
+mod riotclient;
+mod secret;
 mod riot;
 mod service;
 mod slim;
+mod tray;
 
 use serde_json::{json, Value};
 use service::Service;
@@ -17,6 +22,7 @@ struct App {
     svc: Service,
     http: reqwest::Client,
     lcu: Option<lcu::Lcu>,
+    rc: Option<riotclient::RiotClient>,
 }
 
 type R<T> = Result<T, String>;
@@ -79,6 +85,13 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
             }
             app.svc.db.kv_set("me", &m, service::now_ms());
             m["live"] = json!(true);
+            // Vorgemerkte Einstellungen (Copy settings) für diesen Account
+            if let Some(id) = m["puuid"].as_str() {
+                if app.svc.apply_pending(l, id).await {
+                    use tauri::Emitter;
+                    let _ = app.svc.app.emit("settings-copied", id);
+                }
+            }
             return Ok(Some(m));
         }
     }
@@ -86,6 +99,110 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
         m["live"] = json!(false);
         m
     }))
+}
+
+#[tauri::command]
+fn accounts(app: State<'_, App>) -> Value {
+    app.svc.accounts()
+}
+
+fn rc<'a>(app: &'a App) -> R<&'a riotclient::RiotClient> {
+    app.rc.as_ref().ok_or_else(|| "no_client".to_string())
+}
+
+#[tauri::command]
+async fn rc_state(app: State<'_, App>) -> R<Value> {
+    app.svc.rc_state(rc(&app)?).await
+}
+
+#[tauri::command]
+async fn account_add_begin(app: State<'_, App>) -> R<Value> {
+    app.svc.add_begin(rc(&app)?).await
+}
+
+#[tauri::command]
+async fn account_add_save(app: State<'_, App>) -> R<Value> {
+    app.svc.add_save(rc(&app)?).await
+}
+
+#[tauri::command]
+fn account_remove(app: State<'_, App>, puuid: String) {
+    app.svc.remove_account(&puuid);
+}
+
+#[tauri::command]
+fn account_reorder(app: State<'_, App>, ids: Vec<String>) {
+    app.svc.db.reorder(&ids);
+}
+
+#[tauri::command]
+async fn account_switch(app: State<'_, App>, puuid: String) -> R<()> {
+    app.svc.switch(rc(&app)?, &puuid).await
+}
+
+#[tauri::command]
+async fn record_lp(app: State<'_, App>, puuid: String, platform: String) -> R<()> {
+    app.svc.record_lp(&puuid, &platform).await
+}
+
+fn lc<'a>(app: &'a App) -> R<&'a lcu::Lcu> {
+    app.lcu.as_ref().ok_or_else(|| "no_client".to_string())
+}
+
+#[tauri::command]
+async fn game_state(app: State<'_, App>) -> R<Value> {
+    Ok(match &app.lcu {
+        Some(l) => l.game_state().await,
+        None => json!({"phase": "Closed"}),
+    })
+}
+
+#[tauri::command]
+async fn ready_accept(app: State<'_, App>) -> R<bool> {
+    Ok(lc(&app)?.accept().await)
+}
+
+#[tauri::command]
+async fn import_runes(app: State<'_, App>, name: String, styles: [i64; 2], perks: Vec<i64>) -> R<()> {
+    lc(&app)?.import_runes(&name, styles, &perks).await
+}
+
+#[tauri::command]
+async fn copy_settings(app: State<'_, App>, targets: Vec<String>, what: Vec<String>) -> R<()> {
+    app.svc.copy_settings(lc(&app)?, &targets, &what).await
+}
+
+#[tauri::command]
+fn copy_cancel(app: State<'_, App>, targets: Vec<String>) {
+    app.svc.copy_cancel(&targets);
+}
+
+#[tauri::command]
+async fn live_game(app: State<'_, App>, puuid: String, platform: String) -> R<Value> {
+    app.svc.live_game(&puuid, &platform).await
+}
+
+#[tauri::command]
+async fn live_player(app: State<'_, App>, puuid: String, platform: String, champ: i64, deep: bool) -> R<Value> {
+    app.svc.live_player(&puuid, &platform, champ, deep).await
+}
+
+#[tauri::command]
+fn client_start() -> bool {
+    riotclient::start()
+}
+
+/// Riot Client: Pfad, wenn gefunden
+#[tauri::command]
+fn client_path() -> Option<String> {
+    riotclient::install_path()
+}
+
+/// Tray: Accounts im Menü neu aufbauen, Schließen-Verhalten setzen
+#[tauri::command]
+fn tray_update(app: tauri::AppHandle, keep: bool) {
+    tray::set_keep(keep);
+    tray::rebuild(&app);
 }
 
 #[tauri::command]
@@ -123,8 +240,22 @@ fn metric(name: String, ms: f64) {
 pub fn run() {
     START.get_or_init(Instant::now);
     tauri::Builder::default()
+        // Nur eine Tear: ein zweiter Start holt das offene Fenster nach vorn
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--tray"])))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .on_window_event(tray::on_window_event)
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
+            // Nur in der Entwicklung: leerer Datenordner (TEAR_DATA_DIR) und ohne League-Client (TEAR_NO_CLIENT)
+            #[cfg(debug_assertions)]
+            let dir = std::env::var_os("TEAR_DATA_DIR").map(std::path::PathBuf::from).unwrap_or(dir);
+            #[cfg(debug_assertions)]
+            let no_client = std::env::var_os("TEAR_NO_CLIENT").is_some();
+            #[cfg(not(debug_assertions))]
+            let no_client = false;
             std::fs::create_dir_all(&dir)?;
             let db = Arc::new(db::Db::open(&dir.join("tear.db"))?);
             let http = reqwest::Client::builder()
@@ -133,13 +264,26 @@ pub fn run() {
                 .build()?;
             let src = riot::direct::RiotDirect::from_env(http.clone()).map(|d| Arc::new(d) as Arc<dyn riot::DataSource>);
             let svc = Service::new(db, src, app.handle().clone());
-            app.manage(App { svc, http, lcu: lcu::Lcu::new() });
+            tray::create(app.handle())?;
+            app.manage(App { svc, http, lcu: if no_client { None } else { lcu::Lcu::new() }, rc: if no_client { None } else { riotclient::RiotClient::new() } });
+            // LP-Verlauf: alle 5 Minuten die Ränge der eigenen Accounts
+            let h = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                loop {
+                    h.state::<App>().svc.record_all().await;
+                    tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+                }
+            });
             // Falls die Oberfläche nie meldet, das Fenster trotzdem zeigen.
             let w = app.get_webview_window("main");
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(4)).await;
                 if let Some(w) = w {
-                    let _ = w.show();
+                    // Beim Autostart bleibt Tear im Tray
+                    if !std::env::args().any(|a| a == "--tray") {
+                        let _ = w.show();
+                    }
                 }
             });
             Ok(())
@@ -154,9 +298,27 @@ pub fn run() {
             ranks,
             recent,
             me,
+            accounts,
+            rc_state,
+            account_add_begin,
+            account_add_save,
+            account_remove,
+            account_reorder,
+            account_switch,
+            record_lp,
             static_data,
             app_ready,
-            metric
+            metric,
+            game_state,
+            ready_accept,
+            import_runes,
+            copy_settings,
+            copy_cancel,
+            live_game,
+            live_player,
+            client_start,
+            client_path,
+            tray_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

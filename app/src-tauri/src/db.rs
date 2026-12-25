@@ -53,7 +53,13 @@ impl Db {
              CREATE TABLE IF NOT EXISTS riot_ids(key TEXT PRIMARY KEY, puuid TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS ranks(puuid TEXT PRIMARY KEY, ranks TEXT NOT NULL, t INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY, start INTEGER NOT NULL, v INTEGER NOT NULL, slim TEXT NOT NULL, raw BLOB NOT NULL);
-             CREATE TABLE IF NOT EXISTS timelines(id TEXT PRIMARY KEY, slim TEXT NOT NULL, raw BLOB NOT NULL);",
+             CREATE TABLE IF NOT EXISTS timelines(id TEXT PRIMARY KEY, slim TEXT NOT NULL, raw BLOB NOT NULL);
+             CREATE TABLE IF NOT EXISTS accounts(
+               puuid TEXT PRIMARY KEY, platform TEXT NOT NULL, name TEXT NOT NULL, tag TEXT NOT NULL,
+               sort INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL, expired INTEGER NOT NULL DEFAULT 0, session BLOB);
+             CREATE TABLE IF NOT EXISTS lp(puuid TEXT NOT NULL, t INTEGER NOT NULL, q TEXT NOT NULL, abs INTEGER NOT NULL, w INTEGER NOT NULL, l INTEGER NOT NULL);
+             CREATE INDEX IF NOT EXISTS lp_i ON lp(puuid, q, t);
+             CREATE TABLE IF NOT EXISTS match_lp(id TEXT NOT NULL, puuid TEXT NOT NULL, d INTEGER NOT NULL, PRIMARY KEY(id, puuid));",
         )?;
         Ok(Self(Mutex::new(c)))
     }
@@ -221,4 +227,87 @@ impl Db {
     pub fn save_timeline(&self, id: &str, slim: &Value, raw: &Value) {
         let _ = self.c().execute("INSERT OR REPLACE INTO timelines(id, slim, raw) VALUES (?1, ?2, ?3)", params![id, slim.to_string(), pack(raw)]);
     }
+
+    /* ---------- Eigene Accounts ---------- */
+
+    pub fn accounts(&self) -> Vec<Value> {
+        let c = self.c();
+        let mut st = c.prepare("SELECT puuid, platform, name, tag, expired, session IS NOT NULL FROM accounts ORDER BY sort, added").unwrap();
+        st.query_map([], |r| {
+            Ok(serde_json::json!({"puuid": r.get::<_, String>(0)?, "platform": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?, "tag": r.get::<_, String>(3)?, "expired": r.get::<_, i64>(4)? != 0, "login": r.get::<_, bool>(5)?}))
+        })
+        .map(|m| m.flatten().collect())
+        .unwrap_or_default()
+    }
+
+    pub fn save_account(&self, puuid: &str, platform: &str, name: &str, tag: &str, session: Option<&[u8]>, now: i64) {
+        let c = self.c();
+        let n: i64 = c.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get(0)).unwrap_or(0);
+        let _ = c.execute(
+            "INSERT INTO accounts(puuid, platform, name, tag, sort, added, expired, session) VALUES (?1,?2,?3,?4,?5,?6,0,?7)
+             ON CONFLICT(puuid) DO UPDATE SET platform=?2, name=?3, tag=?4, expired=0, session=COALESCE(?7, session)",
+            params![puuid, platform, name, tag, n, now, session],
+        );
+    }
+
+    pub fn account_session(&self, puuid: &str) -> Option<Vec<u8>> {
+        self.c().query_row("SELECT session FROM accounts WHERE puuid=?1", [puuid], |r| r.get(0)).optional().ok().flatten().flatten()
+    }
+
+    pub fn set_account_session(&self, puuid: &str, session: &[u8]) {
+        let _ = self.c().execute("UPDATE accounts SET session=?2, expired=0 WHERE puuid=?1", params![puuid, session]);
+    }
+
+    pub fn set_expired(&self, puuid: &str, v: bool) {
+        let _ = self.c().execute("UPDATE accounts SET expired=?2 WHERE puuid=?1", params![puuid, v as i64]);
+    }
+
+    pub fn remove_account(&self, puuid: &str) {
+        let c = self.c();
+        let _ = c.execute("DELETE FROM accounts WHERE puuid=?1", [puuid]);
+        let _ = c.execute("DELETE FROM lp WHERE puuid=?1", [puuid]);
+        let _ = c.execute("DELETE FROM match_lp WHERE puuid=?1", [puuid]);
+    }
+
+    pub fn reorder(&self, ids: &[String]) {
+        let c = self.c();
+        for (i, id) in ids.iter().enumerate() {
+            let _ = c.execute("UPDATE accounts SET sort=?2 WHERE puuid=?1", params![id, i as i64]);
+        }
+    }
+
+    /* ---------- LP-Verlauf, den Tear selbst aufzeichnet ---------- */
+
+    /// Letzter Stand einer Queue: (abs, wins, losses, Zeit).
+    pub fn lp_last(&self, puuid: &str, q: &str) -> Option<(i64, i64, i64, i64)> {
+        self.c()
+            .query_row("SELECT abs, w, l, t FROM lp WHERE puuid=?1 AND q=?2 ORDER BY t DESC LIMIT 1", params![puuid, q], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub fn lp_add(&self, puuid: &str, q: &str, t: i64, abs: i64, w: i64, l: i64) {
+        let _ = self.c().execute("INSERT INTO lp(puuid, t, q, abs, w, l) VALUES (?1,?2,?3,?4,?5,?6)", params![puuid, t, q, abs, w, l]);
+    }
+
+    /// Verlauf als [[Zeit, abs], …], älteste zuerst.
+    pub fn lp_hist(&self, puuid: &str, q: &str) -> Vec<Value> {
+        let c = self.c();
+        let mut st = c.prepare("SELECT t, abs FROM lp WHERE puuid=?1 AND q=?2 ORDER BY t").unwrap();
+        st.query_map(params![puuid, q], |r| Ok(serde_json::json!([r.get::<_, i64>(0)?, r.get::<_, i64>(1)?]))).map(|m| m.flatten().collect()).unwrap_or_default()
+    }
+
+    pub fn set_match_lp(&self, id: &str, puuid: &str, d: i64) {
+        let _ = self.c().execute("INSERT OR REPLACE INTO match_lp(id, puuid, d) VALUES (?1,?2,?3)", params![id, puuid, d]);
+    }
+
+    /// LP-Änderung je Match eines Spielers: {matchId: delta}.
+    pub fn match_lp(&self, puuid: &str) -> Value {
+        let c = self.c();
+        let mut st = c.prepare("SELECT id, d FROM match_lp WHERE puuid=?1").unwrap();
+        let m: serde_json::Map<String, Value> = st.query_map([puuid], |r| Ok((r.get::<_, String>(0)?, Value::from(r.get::<_, i64>(1)?)))).map(|m| m.flatten().collect()).unwrap_or_default();
+        Value::Object(m)
+    }
+
 }

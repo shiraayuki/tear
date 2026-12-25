@@ -134,4 +134,10 @@ impl DataSource for RiotDirect {
     async fn timeline(&self, p: &Platform, id: &str) -> Result<Value> {
         self.get(p.region, &format!("/lol/match/v5/matches/{}/timeline", enc(id)), Prio::High).await
     }
+    async fn active_game(&self, p: &Platform, puuid: &str) -> Result<Value> {
+        self.get(p.code, &format!("/lol/spectator/v5/active-games/by-summoner/{}", enc(puuid)), Prio::High).await
+    }
+    async fn mastery_champ(&self, p: &Platform, puuid: &str, champ: i64) -> Result<Value> {
+        self.get(p.code, &format!("/lol/champion-mastery/v4/champion-masteries/by-puuid/{}/by-champion/{champ}", enc(puuid)), Prio::Low).await
+    }
 }

@@ -45,9 +45,13 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 Champion-Pool, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“, Auto ban, Auto lock in.
 
 ## Offen
-- Auto login für die ganze App oder je Account?
+- Auto login: vorerst ein Schalter für die ganze App, nur in der Entwicklung sichtbar (wie Auto accept), bis Riot zustimmt.
 - Bann-Phase und Fazit nach dem Spiel.
+- Counter, Champion-Winrates und Build aller Spieler brauchen den eigenen Server. Bis dahin zeigt Game nur eigene Werte (Vorschläge und Runen aus den eigenen Spielen).
 
 ## Technik
+- Account-Wechsel: Tear speichert die „Stay signed in“-Sitzung des Riot Clients je Account, verschlüsselt mit Windows (DPAPI). Beim Wechsel Clients schließen, Sitzung zurücklegen, neu starten. Nie abmelden, das macht die gespeicherte Sitzung ungültig.
+- LP-Verlauf: alle 5 Minuten und nach jedem Spiel die Ränge der eigenen Accounts.
+- Updates: Tag `v*` pushen, GitHub baut und signiert. Der private Signierschlüssel liegt nur außerhalb des Repos und als Secret `TAURI_SIGNING_PRIVATE_KEY`.
 - Rust und Tauri 2, Oberfläche TypeScript und Svelte. Automatische Updates.
 - Riot-Anfragen laufen über einen eigenen Server mit Zwischenspeicher, damit Profile sofort da sind und der Schlüssel nicht in der App steckt.

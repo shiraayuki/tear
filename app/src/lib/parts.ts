@@ -91,3 +91,11 @@ export function stack(v: number, { n = 20, max = 100, h = 10, label = '' } = {})
 }
 
 export const ticon = (s: number) => `<span class="tear" style="--s:${s}px" aria-hidden="true">${ver() ? pic(`${DD}/cdn/${ver()}/img/item/3070.png`) : 'T'}</span>`;
+
+/** Absolute LP (400 je Stufe, 100 je Division) zurück in Rang und LP */
+export function rankAbs(v: number) {
+  if (v >= 2800) return { t: 'Master+', lp: v - 2800 };
+  const ti = Math.floor(v / 400), d = Math.floor((v % 400) / 100);
+  const n = TIERS[ti] ?? 'IRON';
+  return { t: `${n.charAt(0) + n.slice(1).toLowerCase()} ${['IV', 'III', 'II', 'I'][d]}`, lp: v % 100 };
+}

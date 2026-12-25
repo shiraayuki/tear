@@ -32,8 +32,13 @@ fn lockfile() -> Option<(u16, String)> {
     Some((p[2].parse().ok()?, p[3].to_string()))
 }
 
+/// Läuft der League-Client?
+pub fn running() -> bool {
+    lockfile().is_some()
+}
+
 /// Region des Clients auf den Routing-Wert der Riot-API.
-fn platform_of(region: &str) -> Option<&'static str> {
+pub fn platform_of(region: &str) -> Option<&'static str> {
     let r = region.to_ascii_uppercase();
     let code = match r.as_str() {
         "EUW" => "euw1",
@@ -51,7 +56,8 @@ fn platform_of(region: &str) -> Option<&'static str> {
         "SG2" | "SG" | "PH2" | "TH2" | "SEA" => "sg2",
         "TW2" | "TW" => "tw2",
         "VN2" | "VN" => "vn2",
-        _ => return None,
+        // Der Riot Client meldet auch schon den Routing-Wert, etwa „EUW1“
+        _ => return crate::riot::platform(&r.to_ascii_lowercase()).map(|p| p.code),
     };
     Some(code)
 }
@@ -70,6 +76,24 @@ impl Lcu {
             .build()
             .ok()?;
         Some(Self { http })
+    }
+
+    /// Anfrage an den League-Client. Some(Null) bei Erfolg ohne Inhalt.
+    pub async fn req(&self, m: reqwest::Method, path: &str, body: Option<&Value>) -> Option<Value> {
+        let (port, pass) = lockfile()?;
+        let mut q = self.http.request(m, format!("https://127.0.0.1:{port}{path}")).basic_auth("riot", Some(pass));
+        if let Some(b) = body {
+            q = q.json(b);
+        }
+        let r = q.send().await.ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        Some(r.json().await.unwrap_or(Value::Null))
+    }
+
+    pub async fn call(&self, path: &str) -> Option<Value> {
+        self.req(reqwest::Method::GET, path, None).await
     }
 
     async fn get(&self, port: u16, pass: &str, path: &str) -> Option<Value> {
@@ -114,5 +138,6 @@ mod tests {
         assert_eq!(platform_of("EUW"), Some("euw1"));
         assert_eq!(platform_of("la2"), Some("la2"));
         assert_eq!(platform_of("XX"), None);
+        assert_eq!(platform_of("EUW1"), Some("euw1"));
     }
 }

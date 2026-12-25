@@ -85,4 +85,7 @@ pub trait DataSource: Send + Sync {
     async fn match_ids(&self, p: &Platform, puuid: &str, start: u32, count: u32) -> Result<Value>;
     async fn match_detail(&self, p: &Platform, id: &str) -> Result<Value>;
     async fn timeline(&self, p: &Platform, id: &str) -> Result<Value>;
+    /// Laufendes Spiel eines Spielers (Spectator-V5)
+    async fn active_game(&self, p: &Platform, puuid: &str) -> Result<Value>;
+    async fn mastery_champ(&self, p: &Platform, puuid: &str, champ: i64) -> Result<Value>;
 }
