@@ -95,6 +95,20 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
             return Ok(Some(m));
         }
     }
+    // League läuft nicht: dann den im Riot Client eingeloggten Account
+    if let Some(rc) = &app.rc {
+        if let Some(cur) = rc.current().await {
+            let (name, tag) = (cur["name"].as_str().unwrap_or_default(), cur["tag"].as_str().unwrap_or_default());
+            let platform = cur["platform"].as_str().unwrap_or("euw1");
+            if let Ok(puuid) = app.svc.lookup(name, tag, platform).await {
+                let m = json!({"puuid": puuid, "platform": platform, "name": name, "tag": tag});
+                app.svc.db.kv_set("me", &m, service::now_ms());
+                let mut m = m;
+                m["live"] = json!(true);
+                return Ok(Some(m));
+            }
+        }
+    }
     Ok(app.svc.db.kv_get("me").map(|(mut m, _)| {
         m["live"] = json!(false);
         m

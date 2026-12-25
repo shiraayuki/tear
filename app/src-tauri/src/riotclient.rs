@@ -96,9 +96,27 @@ impl RiotClient {
 
 }
 
-/// Liegt eine dauerhafte Anmeldung in der Sitzungsdatei? („Stay signed in“ legt das Cookie ssid an.)
+/// Liegt eine dauerhafte Anmeldung in der Sitzungsdatei? Ältere Riot Clients legen dafür das
+/// Cookie ssid an, neuere ein refresh_token unter rso-authenticator.
 pub fn has_saved_login() -> bool {
-    std::fs::read_to_string(session_file()).map(|s| s.contains("\"ssid\"") || s.contains("name: ssid")).unwrap_or(false)
+    std::fs::read_to_string(session_file()).map(|s| saved_login_in(&s)).unwrap_or(false)
+}
+
+fn saved_login_in(s: &str) -> bool {
+    s.contains("\"ssid\"")
+        || s.contains("name: ssid")
+        || s.lines().any(|l| l.trim().strip_prefix("refresh_token:").is_some_and(|v| v.trim().trim_matches('"').len() > 20))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn saved_login() {
+        assert!(super::saved_login_in("rso-authenticator:\n    authorization:\n            refresh_token: \"abcdefghijklmnopqrstuvwxyz\"\n"));
+        assert!(!super::saved_login_in("rso-authenticator:\n    authorization:\n            refresh_token: \"\"\n"));
+        assert!(super::saved_login_in("cookies:\n  - name: \"ssid\"\n"));
+        assert!(!super::saved_login_in("tdid:\n  value: x\n"));
+    }
 }
 
 pub fn read_session() -> Option<Vec<u8>> {
