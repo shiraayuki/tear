@@ -222,6 +222,11 @@ async fn queue_stop(app: State<'_, App>) -> R<bool> {
 }
 
 #[tauri::command]
+async fn cs_dodge(app: State<'_, App>) -> R<bool> {
+    Ok(lc(&app)?.dodge().await)
+}
+
+#[tauri::command]
 async fn cs_auto(app: State<'_, App>, picks: Vec<i64>, bans: Vec<i64>) -> R<Value> {
     Ok(lc(&app)?.cs_auto(&picks, &bans).await)
 }
@@ -401,6 +406,7 @@ pub fn run() {
             lobby,
             queue_start,
             queue_stop,
+            cs_dodge,
             cs_auto,
             import_runes,
             copy_settings,

@@ -107,6 +107,13 @@ impl Lcu {
         Ok(())
     }
 
+    /// Champion select verlassen (Dodge), mit der normalen Strafe. Nur auf Klick des Spielers.
+    pub async fn dodge(&self) -> bool {
+        let args = "%5B%22%22%2C%22teambuilder-draft%22%2C%22quitV2%22%2C%22%22%5D";
+        let path = format!("/lol-login/v1/session/invoke?destination=lcdsServiceProxy&method=call&args={args}");
+        self.req(Method::POST, &path, None).await.is_some()
+    }
+
     pub async fn queue_stop(&self) -> bool {
         self.req(Method::DELETE, "/lol-lobby/v2/lobby/matchmaking/search", None).await.is_some()
     }

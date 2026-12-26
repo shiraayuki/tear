@@ -3,13 +3,13 @@
   // Vorschläge und Runen aus den eigenen Spielen, Live-Spieler über Riots Spectator-Daten.
   // Counter und Winrates aller Spieler kommen vom eigenen Tear-Server, ohne ihn fehlen sie.
   import { onDestroy, untrack } from 'svelte';
-  import { S, DEV, PERSONAL, go, accOf } from '../lib/store.svelte';
+  import { S, DEV, PERSONAL, go } from '../lib/store.svelte';
   import Seg from '../lib/Seg.svelte';
   import AutoOpts from '../lib/AutoOpts.svelte';
   import { api, errText, type ChampStats, type Counter, type CsPlayer, type LiveGame, type LiveStats, type Part, type Profile } from '../lib/api';
   import { beaters, ch, champ, champName, champKey, emb, queueName, rank, rune, runeName, setup, shard, spell, wr, DD, POS_OF, ROLE_OF } from '../lib/parts';
   import { ic, role } from '../lib/icons';
-  import { mmss, pct, kpt, nf, kr, sg, since } from '../lib/fmt';
+  import { mmss, pct, kpt, nf } from '../lib/fmt';
   import { meOf } from '../lib/stats';
   import { toast } from '../lib/ui';
 
@@ -36,33 +36,17 @@
   let mine = $state<Profile | null>(null);
   $effect(() => {
     const m = S.me;
-    if (!m || (kind !== 'draft' && kind !== 'live' && kind !== 'idle')) return;
-    untrack(() => {
-      if (mine?.puuid !== m.puuid) api.cached(m.puuid).then((p) => (mine = p));
-      // Nach dem Spiel das Profil auffrischen, damit das Fazit das neue Spiel zeigt
-      if (kind === 'idle') api.refresh(m.puuid, m.platform, false).then((p) => { if (S.me?.puuid === p.puuid) mine = p; }).catch(() => {});
-    });
+    if (!m || (kind !== 'draft' && kind !== 'live')) return;
+    untrack(() => { if (mine?.puuid !== m.puuid) api.cached(m.puuid).then((p) => (mine = p)); });
   });
 
-  /* ---------- Fazit: letztes Spiel gegen deinen Schnitt auf dem Champion ---------- */
-  const lastGame = $derived.by(() => {
-    if (!mine) return null;
-    const M = mine.matches.filter((x) => !x.remake);
-    const m = M[0];
-    if (!m) return null;
-    const me = meOf(m, mine.puuid), min = m.dur / 60 || 1;
-    const prev = M.slice(1).filter((x) => meOf(x, mine!.puuid).champ === me.champ);
-    const P = prev.map((x) => ({ p: meOf(x, mine!.puuid), min: x.dur / 60 || 1 }));
-    const n = P.length;
-    const avg = n ? {
-      kda: P.reduce((s, x) => s + (x.p.k + x.p.a) / Math.max(1, x.p.d), 0) / n,
-      cs: P.reduce((s, x) => s + x.p.cs / x.min, 0) / n,
-      dmg: P.reduce((s, x) => s + x.p.dmg / x.min, 0) / n,
-      w: P.filter((x) => x.p.win).length,
-    } : null;
-    const lp = accOf(mine.puuid)?.lp[m.id];
-    return { m, me, min, n, avg, lp, kda: (me.k + me.a) / Math.max(1, me.d) };
-  });
+  /* ---------- Dodge: zweimal klicken, damit es nicht aus Versehen passiert ---------- */
+  let dAsk = $state(false), dT = 0;
+  async function dodge() {
+    if (!dAsk) { dAsk = true; clearTimeout(dT); dT = window.setTimeout(() => (dAsk = false), 3000); return; }
+    dAsk = false; clearTimeout(dT);
+    if (!(await api.dodge().catch(() => false))) toast('Could not dodge');
+  }
 
   /* ---------- Queue-Steuerung ---------- */
   const QUEUES: [string, string][] = [['420', 'Solo/Duo'], ['440', 'Flex'], ['400', 'Normal'], ['450', 'ARAM']];
@@ -254,7 +238,7 @@
   <div class="page gp">
     <section class="panel strip" aria-label="Champion select">
       <div class="bans" role="group" aria-label="Your bans">{#each cs.bansA as b, i (i)}<span data-tip="Banned: {champName(b)}">{@html ch(b, 36, 'ban')}</span>{/each}</div>
-      <span class="time" role="timer" aria-label="Seconds left">{left}</span>
+      <div class="tm"><span class="time" role="timer" aria-label="Seconds left">{left}</span>{#if PERSONAL}<button class={['btn sm dng', dAsk && 'ask']} onclick={dodge}>{dAsk ? 'Confirm dodge' : 'Dodge'}</button>{/if}</div>
       <div class="bans" role="group" aria-label="Enemy bans">{#each cs.bansE as b, i (i)}<span data-tip="Banned: {champName(b)}">{@html ch(b, 36, 'ban')}</span>{/each}</div>
     </section>
     <div class="dg2">
@@ -365,9 +349,9 @@
     <div class="page"><section class="panel empty">{@html ic('game')}<h2>In game</h2><p>{liveErr ? `${liveErr}. Trying again soon.` : noLive ? 'Riot shares no data for this game. This happens in streamer mode.' : 'Waiting for the game data from Riot.'}</p>{#if !noLive}<div class="row wrap" style="margin-top:8px"><span class="spin"></span></div>{/if}</section></div>
   {/if}
 {:else}
-  <div class="page gi">
+  <div class="page gq">
     <section class="panel qc" aria-label="Find a match"><h2>Find a match</h2>
-      <div class="row wrap" style="gap:10px;margin-top:14px">
+      <div class="qs">
         {#if party}<span class="tag">{queueName(qSel)}</span><span class="sub">Party of {lob?.members}</span>
         {:else}<Seg opts={QUEUES} cur={String(qSel)} label="Queue" pick={(v) => (S.opt.queue = +v)} />{/if}
       </div>
@@ -375,23 +359,8 @@
         <div class="qr"><span class="muted">Primary</span><Seg opts={POSL} cur={S.opt.pos[0]} label="Primary role" pick={(v) => setPos(0, v)} /></div>
         {#if S.opt.pos[0] !== 'FILL'}<div class="qr"><span class="muted">Secondary</span><Seg opts={POSL} cur={S.opt.pos[1]} label="Secondary role" pick={(v) => setPos(1, v)} /></div>{/if}
       {/if}
-      <div class="row" style="margin-top:18px"><button class="btn pri" style="height:44px;padding:0 34px" disabled={qBusy || (party && !lob?.leader)} onclick={findMatch}>Find match</button>{#if party && !lob?.leader}<span class="sub">The party leader starts the search</span>{/if}</div>
+      <div class="qb"><button class="btn pri" style="height:44px;padding:0 44px" disabled={qBusy || (party && !lob?.leader)} onclick={findMatch}>Find match</button>{#if party && !lob?.leader}<span class="sub">The party leader starts the search</span>{/if}</div>
       {#if PERSONAL}<div class="qa"><AutoOpts /></div>{/if}
     </section>
-    {#if lastGame}
-      {@const g = lastGame}
-      <section class="panel lg" aria-label="Last game">
-        <div class="row"><h2 class="sp">Last game</h2><span class="muted">{queueName(g.m.queue)}, {since(g.m.start + g.m.dur * 1000)}</span></div>
-        <div class="row" style="gap:14px;margin-top:14px">{@html ch(g.me.champ, 56)}<div class="sp"><b class={g.me.win ? 'win' : 'loss'} style="font-size:20px">{g.me.win ? 'Victory' : 'Defeat'}</b><span class="sub" style="display:block">{champName(g.me.champ)}, {Math.floor(g.min)} min</span></div>
-          {#if g.lp != null}<div class="num"><b class={g.lp < 0 ? 'loss' : 'win'} style="font-size:20px">{sg(g.lp)} LP</b></div>{/if}</div>
-        <dl class="facts" style="margin-top:16px">
-          <div><dt>KDA</dt><dd>{g.me.k} / {g.me.d} / {g.me.a}{#if g.avg}{' '}<small class={g.kda >= g.avg.kda ? 'win' : 'loss'}>{kr(g.me.k, g.me.d, g.me.a)} vs {nf(g.avg.kda, 1)}</small>{/if}</dd></div>
-          <div><dt>CS per min</dt><dd>{nf(g.me.cs / g.min, 1)}{#if g.avg}{' '}<small class={g.me.cs / g.min >= g.avg.cs ? 'win' : 'loss'}>vs {nf(g.avg.cs, 1)}</small>{/if}</dd></div>
-          <div><dt>Damage per min</dt><dd>{nf(g.me.dmg / g.min)}{#if g.avg}{' '}<small class={g.me.dmg / g.min >= g.avg.dmg ? 'win' : 'loss'}>vs {nf(g.avg.dmg)}</small>{/if}</dd></div>
-          {#if g.avg}<div><dt>{champName(g.me.champ)}</dt><dd>{pct(g.avg.w, g.n)}%{' '}<small>{g.n} earlier {g.n === 1 ? 'game' : 'games'}</small></dd></div>{/if}
-        </dl>
-        <div class="row" style="margin-top:16px"><button class="btn" onclick={() => go('profile')}>Open in profile</button></div>
-      </section>
-    {/if}
   </div>
 {/if}

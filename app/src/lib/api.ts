@@ -79,6 +79,7 @@ export const api = {
   lobby: () => invoke<{ queue: number; members: number; leader: boolean; pos: string[] } | null>('lobby'),
   queueStart: (queue: number, pos: string[]) => invoke('queue_start', { queue, pos }),
   queueStop: () => invoke<boolean>('queue_stop'),
+  dodge: () => invoke<boolean>('cs_dodge'),
   csAuto: (picks: number[], bans: number[]) => invoke<{ kind: string; champ: number } | null>('cs_auto', { picks, bans }),
   importRunes: (name: string, styles: number[], perks: number[]) => invoke('import_runes', { name, styles, perks }),
   copySettings: (targets: string[], what: string[]) => invoke('copy_settings', { targets, what }),

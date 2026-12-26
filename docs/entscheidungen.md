@@ -28,7 +28,8 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Counter stehen neben jedem Champion beider Teams. **Counter und Vorschläge zeigen immer Winrates in Prozent, nie Punkte oder Abstände.**
 - Runen-Import auf Knopfdruck. Auto accept, Standard aus.
 - Auto ban und Auto pick (je 3 Champions in Reihenfolge) gibt es seit 26.12.2026 auf Wunsch des Users, aber wie Auto accept nur in eigenen Builds (`VITE_TEAR_PERSONAL=1`). Die öffentliche Version zeigt sie nicht, bis Riot zustimmt. Auto accept, Auto pick und Auto ban stehen im Game-Tab unter „Find a match“, nicht in Settings.
-- Game ohne Spiel: Suche starten (Queue, zwei Rollen, Abbrechen in der Warteschlange) und Fazit des letzten Spiels gegen den eigenen Schnitt auf dem Champion. In einer Gruppe ändert Tear die Queue nicht.
+- Game ohne Spiel: ein zentriertes Feld „Find a match“ (Queue, zwei Rollen, Abbrechen in der Warteschlange). In einer Gruppe ändert Tear die Queue nicht. Das Fazit des letzten Spiels hat der User am 26.12.2026 wieder gestrichen.
+- Dodge-Knopf im Draft neben dem Timer, zweimal klicken. Nutzt einen inoffiziellen Weg im League-Client, deshalb wie Auto accept nur in eigenen Builds.
 - Live: blaue Seite oben, rote unten, ohne Teamnamen. Keine Werte aus dem laufenden Spiel, nur Profilwerte: Rang, Winrate, Rollenverteilung in Prozent, Champion-Winrate, Mastery.
 - Klick auf eine Karte zeigt die Runen, Klick auf den Namen das Profil.
 
@@ -43,11 +44,11 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Champion-Seite: Win-, Pick- und Ban-Rate, Build, Runen mit Import, Strong und Weak against in Prozent, eigene Accounts mit dem Champion. Werte aller Spieler brauchen den eigenen Server.
 
 ## Gestrichen
-Champion-Pool, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“.
+Champion-Pool, Fazit nach dem Spiel, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“.
 
 ## Offen
 - Auto login: vorerst ein Schalter für die ganze App, nur in der Entwicklung sichtbar (wie Auto accept), bis Riot zustimmt.
-- Bann-Phase und Fazit nach dem Spiel.
+- Bann-Phase.
 - Server für alle Nutzer: der Pi läuft mit dem persönlichen Schlüssel nur für den User. Für eine öffentliche App braucht es den Production-Schlüssel und einen Server im Netz.
 
 ## Technik
