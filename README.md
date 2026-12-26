@@ -37,25 +37,25 @@ Download `Tear_x.y.z_x64-setup.exe` from the [latest release](https://github.com
 
 ---
 
-## Entwicklung
+## Development
 
-**Stand:** Die App in `app/` (Rust, Tauri 2, Svelte, SQLite) hat das Aussehen von `mockup2/`. Die öffentliche Version läuft ohne Riot-Schlüssel (Accounts, Wechsel, Copy settings, Queue, Draft, Automatik). Profile, Search, Live und Counter brauchen den Schlüssel und den eigenen Server in `server/`.
+**Status:** the app in `app/` (Rust, Tauri 2, Svelte, SQLite) follows the design in `mockup2/`. The public build runs without a Riot API key (accounts, switching, copy settings, queue, champion select, automation). Profiles, search, the live game and counters need the key and the own stats server in `server/`.
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `app/` | Die App: `src-tauri/` ist der Rust-Teil, `src/` die Oberfläche |
-| `mockup2/` | Gültige Designvorlage, `mockup2/index.html` im Browser öffnen |
-| `server/` | Eigener Server für Counter und Werte aller Spieler |
-| `mockup/tear-mockup.html` | Das alte Glas-Mockup, im Browser öffnen (braucht Internet für die Champion-Bilder) |
-| `mockup/src/` | Quellen des Mockups |
-| `mockup/tests/` | Automatische Prüfung und Screenshot-Galerie |
-| `website/` | Die öffentliche Website, <https://shiraayuki.github.io/tear/>. Jede Änderung auf `main` geht automatisch online |
-| `docs/entscheidungen.md` | Alle Vorgaben zu Aufbau und Aussehen |
-| `docs/riot.md` | Riots Regeln, Schlüssel, Antragstext |
+| `app/` | The app: `src-tauri/` is the Rust part, `src/` the interface |
+| `mockup2/` | Current design reference, open `mockup2/index.html` in a browser |
+| `server/` | Own server for counters and stats of all players |
+| `mockup/tear-mockup.html` | The old glass mockup, open in a browser (needs internet for champion images) |
+| `mockup/src/` | Sources of the old mockup |
+| `mockup/tests/` | Automated checks and screenshot gallery |
+| `website/` | The public website, <https://shiraayuki.github.io/tear/>. Every change on `main` goes live automatically |
+| `docs/entscheidungen.md` | All decisions on structure and design (German) |
+| `docs/riot.md` | Riot's rules, the API key, application text (German) |
 
-### Auf Windows einrichten
+### Set up on Windows
 
-In der PowerShell:
+In PowerShell:
 
 ```powershell
 winget install --id Git.Git
@@ -65,42 +65,43 @@ winget install --id Python.Python.3.13
 winget install --id Rustlang.Rustup
 ```
 
-Für Tauri zusätzlich die [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) mit der Option „Desktop development with C++“ installieren. Alle Voraussetzungen: <https://v2.tauri.app/start/prerequisites/>
+Tauri also needs the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++". All prerequisites: <https://v2.tauri.app/start/prerequisites/>
 
-Danach eine neue PowerShell öffnen:
+Then open a new PowerShell:
 
 ```powershell
 gh auth login
 gh repo clone shiraayuki/tear
 cd tear
-start mockup\tear-mockup.html
 ```
 
-Claude Code: `irm https://claude.ai/install.ps1 | iex`, danach im Ordner `claude` starten. Es liest `CLAUDE.md` von selbst.
+Put your Riot API key into a file `.env` as `RIOT_API_KEY=...`. It is never committed.
 
-Den Riot-Schlüssel in eine Datei `.env` eintragen (Vorlage: `.env.example`). Sie wird nicht eingecheckt.
-
-### App starten
+### Run the app
 
 ```powershell
 cd app
 npm install
-npm run tauri dev               # Entwicklung, liest RIOT_API_KEY aus .env
+npm run tauri dev               # development, reads RIOT_API_KEY from .env
 ```
 
-Nur der Rust-Teil liest den Schlüssel, zur Laufzeit und nur in der Entwicklung. Ein normaler `npm run tauri build` enthält ihn nicht und liest ihn auch nicht. Für die eigene Version mit Riot-Daten gibt es `npm run tauri build -- --features dev-key --no-bundle`, diese Datei nie weitergeben. Später ersetzt ein eigener Server den direkten Zugriff (`app/src-tauri/src/riot/`).
+Only the Rust part reads the key, at runtime and only in development. A normal `npm run tauri build` neither contains nor reads it. For your own build with Riot data use `npm run tauri build -- --features dev-key --no-bundle` and never share that file. Later an own server replaces the direct access (`app/src-tauri/src/riot/`).
 
-### Mockup ändern
+### Release
+
+Push a tag like `v0.2.0` (after raising the version in `app/package.json`, `app/src-tauri/tauri.conf.json` and `app/src-tauri/Cargo.toml`). GitHub Actions builds the installer, signs the update with the `TAURI_SIGNING_PRIVATE_KEY` secret and publishes the release with `latest.json`, which installed apps check for updates.
+
+### Old mockup
 
 ```powershell
-python mockup\build.py          # baut tear-mockup.html aus src/
+python mockup\build.py          # builds tear-mockup.html from src/
 cd mockup\tests
 npm install
-npm run check                   # alle Prüfungen, nutzt unter Windows Edge
-npm run gallery                 # Screenshots nach mockup\screenshots
+npm run check                   # all checks, uses Edge on Windows
+npm run gallery                 # screenshots to mockup\screenshots
 ```
 
-Unter Linux den Browser über `CHROMIUM=/usr/bin/chromium` angeben.
+On Linux set the browser with `CHROMIUM=/usr/bin/chromium`.
 
 ## Legal
 
