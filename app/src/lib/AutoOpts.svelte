@@ -1,26 +1,51 @@
 <script lang="ts">
   // Auto accept, Auto pick und Auto ban: nur in eigenen Builds (PERSONAL), siehe docs/riot.md
   import { S } from './store.svelte';
+  import { ch, champName } from './parts';
+  import { ic } from './icons';
+  import ChampPick from './ChampPick.svelte';
 
   type K = 'accept' | 'autoPick' | 'autoBan';
   const flip = (k: K) => (S.opt[k] = !S.opt[k]);
-  /** Alle Champions nach Namen */
-  const champs = $derived(S.dd ? Object.entries(S.dd.champs).map(([id, c]) => [+id, c[1]] as [number, string]).sort((a, b) => a[1].localeCompare(b[1])) : []);
-  const setList = (k: 'picks' | 'bans', i: number, v: number) => { const L = [...S.opt[k]]; L[i] = v; S.opt[k] = L; };
+  let open = $state<{ L: 'picks' | 'bans'; i: number; x: number; y: number; top: number; btn: HTMLElement } | null>(null);
+
+  function show(L: 'picks' | 'bans', i: number, e: MouseEvent) {
+    const b = e.currentTarget as HTMLElement;
+    if (open?.L === L && open.i === i) { open = null; return; }
+    const r = b.getBoundingClientRect();
+    open = { L, i, x: r.left, y: r.bottom + 8, top: r.top, btn: b };
+  }
+  function pick(id: number) {
+    if (!open) return;
+    const L = [...S.opt[open.L]];
+    // Derselbe Champion zweimal: alter Platz wird frei
+    const j = L.indexOf(id);
+    if (id && j >= 0) L[j] = 0;
+    L[open.i] = id;
+    S.opt[open.L] = L;
+    const b = open.btn;
+    open = null;
+    b.focus();
+  }
+  const ROWS = [{ k: 'autoPick', L: 'picks', t: 'Auto pick' }, { k: 'autoBan', L: 'bans', t: 'Auto ban' }] as const;
 </script>
 
 <div class="opt"><div><b id="o-accept">Auto accept</b></div><button class="sw" role="switch" aria-checked={S.opt.accept} aria-labelledby="o-accept" onclick={() => flip('accept')}></button></div>
-{#each [{ k: 'autoPick', L: 'picks', t: 'Auto pick', s: 'Picks the first free champion in this order' }, { k: 'autoBan', L: 'bans', t: 'Auto ban', s: 'Bans the first one your team is not playing' }] as const as o (o.k)}
-  <div class="opt"><div><b id="o-{o.k}">{o.t}</b><span class="sub">{o.s}</span></div><button class="sw" role="switch" aria-checked={S.opt[o.k]} aria-labelledby="o-{o.k}" onclick={() => flip(o.k)}></button></div>
-  {#if S.opt[o.k]}
-    <div class="row wrap" style="gap:8px;padding:0 0 12px">
+{#each ROWS as o (o.k)}
+  <div class={['opt ao', !S.opt[o.k] && 'off']}>
+    <div><b id="o-{o.k}">{o.t}</b></div>
+    <div class="slots" role="group" aria-label="{o.t} order">
       {#each [0, 1, 2] as i (i)}
-        <label class="sr" for="{o.L}{i}">{o.t} {i + 1}</label>
-        <select class="sel" id="{o.L}{i}" value={String(S.opt[o.L][i] ?? 0)} onchange={(e) => setList(o.L, i, +e.currentTarget.value)}>
-          <option value="0">{i + 1}. choice</option>
-          {#each champs as [id, n] (id)}<option value={String(id)}>{n}</option>{/each}
-        </select>
+        {@const id = S.opt[o.L][i] ?? 0}
+        <button class={['slot', o.L === 'bans' && 'b']} data-cpk aria-haspopup="dialog" aria-expanded={open?.L === o.L && open.i === i} aria-label="{o.t} {i + 1}: {id ? champName(id) : 'empty'}" data-tip={id ? champName(id) : undefined} onclick={(e) => show(o.L, i, e)}>
+          {#if id}{@html ch(id, 48)}{:else}{@html ic('plus')}{/if}<i>{i + 1}</i>
+        </button>
       {/each}
     </div>
-  {/if}
+    <button class="sw" role="switch" aria-checked={S.opt[o.k]} aria-labelledby="o-{o.k}" onclick={() => flip(o.k)}></button>
+  </div>
 {/each}
+
+{#if open}
+  <ChampPick x={open.x} y={open.y} top={open.top} cur={S.opt[open.L][open.i] ?? 0} label="{open.L === 'picks' ? 'Auto pick' : 'Auto ban'} {open.i + 1}" onpick={pick} onclose={() => (open = null)} />
+{/if}

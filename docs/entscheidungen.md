@@ -28,7 +28,7 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Counter stehen neben jedem Champion beider Teams. **Counter und Vorschläge zeigen immer Winrates in Prozent, nie Punkte oder Abstände.**
 - Runen-Import auf Knopfdruck. Auto accept, Standard aus.
 - Auto ban und Auto pick (je 3 Champions in Reihenfolge) gibt es seit 26.12.2026 auf Wunsch des Users, aber wie Auto accept nur in eigenen Builds (`VITE_TEAR_PERSONAL=1`). Die öffentliche Version zeigt sie nicht, bis Riot zustimmt. Auto accept, Auto pick und Auto ban stehen im Game-Tab unter „Find a match“, nicht in Settings.
-- Game ohne Spiel: ein zentriertes Feld „Find a match“ (Queue, zwei Rollen, Abbrechen in der Warteschlange). In einer Gruppe ändert Tear die Queue nicht. Das Fazit des letzten Spiels hat der User am 26.12.2026 wieder gestrichen.
+- Game ohne Spiel: ein zentriertes Feld „Find a match“ wie im Client (Queue, zwei Rollen als runde Icons mit Auswahlleiste, Auto pick und Auto ban als 3 Champion-Felder mit Suche, Abbrechen in der Warteschlange). In einer Gruppe ändert Tear die Queue nicht. Das Fazit des letzten Spiels hat der User am 26.12.2026 wieder gestrichen.
 - Dodge-Knopf im Draft neben dem Timer, zweimal klicken. Nutzt einen inoffiziellen Weg im League-Client, deshalb wie Auto accept nur in eigenen Builds.
 - Live: blaue Seite oben, rote unten, ohne Teamnamen. Keine Werte aus dem laufenden Spiel, nur Profilwerte: Rang, Winrate, Rollenverteilung in Prozent, Champion-Winrate, Mastery.
 - Klick auf eine Karte zeigt die Runen, Klick auf den Namen das Profil.

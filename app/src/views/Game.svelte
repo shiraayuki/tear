@@ -64,6 +64,14 @@
     if (v !== 'FILL' && p[1 - i] === v) p[1 - i] = S.opt.pos[i];
     S.opt.pos = p;
   }
+  const posName = (p: string) => POSL.find((x) => x[0] === p)?.[1] ?? 'Fill';
+  let rOpen = $state<{ i: number; x: number; y: number; btn: HTMLElement } | null>(null);
+  function openRole(i: number, e: MouseEvent) {
+    const b = e.currentTarget as HTMLElement, r = b.getBoundingClientRect(), w = (b.closest('.rw') ?? b).getBoundingClientRect();
+    rOpen = rOpen?.i === i ? null : { i, x: r.left + r.width / 2, y: w.bottom + 8, btn: b };
+  }
+  function pickRole(v: string) { if (!rOpen) return; const b = rOpen.btn; setPos(rOpen.i, v); rOpen = null; b.focus(); }
+
   async function findMatch() {
     qBusy = true;
     try { await api.queueStart(qSel, S.opt.pos[0] === 'FILL' ? ['FILL', 'UNSELECTED'] : S.opt.pos); }
@@ -356,11 +364,25 @@
         {:else}<Seg opts={QUEUES} cur={String(qSel)} label="Queue" pick={(v) => (S.opt.queue = +v)} />{/if}
       </div>
       {#if roles}
-        <div class="qr"><span class="muted">Primary</span><Seg opts={POSL} cur={S.opt.pos[0]} label="Primary role" pick={(v) => setPos(0, v)} /></div>
-        {#if S.opt.pos[0] !== 'FILL'}<div class="qr"><span class="muted">Secondary</span><Seg opts={POSL} cur={S.opt.pos[1]} label="Secondary role" pick={(v) => setPos(1, v)} /></div>{/if}
+        <div class="rsl">
+          {#each S.opt.pos[0] === 'FILL' ? [0] : [0, 1] as i (i)}
+            {@const r = S.opt.pos[i]}
+            <div class="rw"><button class="rs" data-rp aria-haspopup="dialog" aria-expanded={rOpen?.i === i} aria-label="{i ? 'Secondary' : 'Primary'} role: {posName(r)}" onclick={(e) => openRole(i, e)}>{@html role(posName(r))}</button><span class="rn">{posName(r)}</span></div>
+          {/each}
+        </div>
       {/if}
       <div class="qb"><button class="btn pri" style="height:44px;padding:0 44px" disabled={qBusy || (party && !lob?.leader)} onclick={findMatch}>Find match</button>{#if party && !lob?.leader}<span class="sub">The party leader starts the search</span>{/if}</div>
       {#if PERSONAL}<div class="qa"><AutoOpts /></div>{/if}
     </section>
   </div>
+  {#if rOpen}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div class="pop rpk" role="dialog" aria-label="{rOpen.i ? 'Secondary' : 'Primary'} role" tabindex="-1" style="left:{rOpen.x - ((rOpen.i ? 5 : 6) * 50 + 8) / 2}px;top:{rOpen.y}px" onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); const b = rOpen?.btn; rOpen = null; b?.focus(); } }}>
+      {#each POSL as [k, n] (k)}
+        {#if !(rOpen.i === 1 && k === 'FILL')}<button class="rs sm" aria-pressed={S.opt.pos[rOpen.i] === k} data-tip={n} aria-label={n} onclick={() => pickRole(k)}>{@html role(n)}</button>{/if}
+      {/each}
+    </div>
+  {/if}
 {/if}
+
+<svelte:window onclick={(e) => { if (rOpen && !(e.target as Element).closest('.rpk,[data-rp]')) rOpen = null; }} onresize={() => (rOpen = null)} />
