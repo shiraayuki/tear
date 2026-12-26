@@ -276,32 +276,30 @@ function livePerks(P) {
   return { perks: [P.key, ...st.perks.slice(1)], shards: st.shards };
 }
 function gLive() {
-  const row = (P, team) => {
-    const open = S.lopen === P.k, g = P.g, kda = ((P.kda[0] + P.kda[2]) / P.kda[1]).toFixed(2);
-    return `<div data-k="${P.k}" class="lr ${P.isMe ? 'me' : ''} ${P.hid ? 'hid' : ''} ${open ? 'open' : ''}"><button class="lrh" data-a="lopen" data-v="${P.k}" aria-expanded="${open}">
-      <span class="lch">${ch(P.k, 56)}<span class="lv2">${18 - (P.k.length % 5)}</span></span>
-      <span class="lsp">${P.spells.map(spell).join('')}</span>
-      <span class="lrn"><span class="k">${rune(P.key)}</span><span class="s">${rune(P.sec)}</span></span>
-      <span class="lnm"><b>${P.hid ? 'Hidden player' : esc(P.name)}${P.isMe ? ' <span class="tag ac">You</span>' : ''}</b><small>${cname(P.k)} · ${role(posName(P.pos))}${posName(P.pos)}</small></span>
-      <span class="lrk">${P.hid ? crest(-1, 40) + '<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span>' : `${crest(P.t, 40)}<span><b style="color:${TIERC[P.t]}">${TIERS[P.t]} ${DIV[P.d]}</b><small>${P.lp} LP · Level ${P.lvl}</small></span>`}</span>
-      <span class="lwr">${P.hid ? '<small class="mu2">–</small>' : `<span class="wl"><span class="win">${P.w}W</span><span class="bar2"><i style="width:${P.wr}%"></i></span><span class="loss">${g - P.w}L</span></span><small><b class="${P.wr >= 50 ? 'win' : 'loss'}">${P.wr}%</b> ranked win rate</small>`}</span>
-      <span class="lcs">${P.hid ? '<small class="mu2">–</small>' : `<b class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</b><small>${P.games} games · <span style="color:var(--tx)">${kda}</span> KDA</small>`}</span>
-      <span class="lms">${P.hid ? '' : `<b>${P.mast >= 1e6 ? (P.mast / 1e6).toFixed(1) + 'M' : Math.round(P.mast / 1000) + 'k'}</b><small>Points</small>`}</span>
-      <span class="lfm">${P.hid ? '' : `<span class="form">${P.form.map((x) => `<i class="${x ? 'w' : ''}"></i>`).join('')}</span><small>Last 10</small>`}</span>
-      <span class="chev">${ic('down')}</span></button>
-      <div class="mb"><div>${open ? `<div class="lx"><div><h3>Runes</h3>${runes(livePerks(P))}</div><div><h3>Spells</h3><div class="row" style="gap:6px">${P.spells.map(spell).join('')}</div></div>
-        <div><h3>${esc(cname(P.k))}</h3><dl class="lxd"><div><dt>KDA</dt><dd>${P.kda.map((x) => x.toFixed(1)).join(' / ')}</dd></div><div><dt>Games</dt><dd>${P.games}</dd></div><div><dt>Win rate</dt><dd class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</dd></div></dl></div>
-        ${P.hid ? '' : `<div style="margin-left:auto;align-self:center"><button class="btn sm" data-a="openp" data-v="${esc(P.name)}">${ic('profile')}Profile</button></div>`}</div>` : ''}</div></div></div>`;
+  const card = (P) => {
+    const g = P.g, kda = ((P.kda[0] + P.kda[2]) / P.kda[1]).toFixed(2), fl = S.lopen === P.k, rp = livePerks(P);
+    return `<div class="pc2 ${P.isMe ? 'me' : ''} ${P.hid ? 'hid' : ''} ${fl ? 'fl' : ''}" data-k="${P.k}" data-a="lopen" data-v="${P.k}" role="button" tabindex="0" aria-pressed="${fl}" aria-label="${P.hid ? 'Hidden player' : esc(P.name)}, ${cname(P.k)}">
+      <div class="pin">
+      <div class="pf">
+        <div class="part"><img src="${DD}/cdn/img/champion/loading/${P.k}_0.jpg" alt="" loading="lazy" onerror="this.src='${splash(P.k)}'"></div>
+        <div class="pt"><span class="lch">${ch(P.k, 60)}<span class="lv2">${18 - (P.k.length % 5)}</span></span><span class="lsp">${P.spells.map(spell).join('')}</span><span class="lrn"><span class="k">${rune(P.key)}</span><span class="s">${rune(P.sec)}</span></span></div>
+        <div class="pn"><b>${P.hid ? 'Hidden player' : esc(P.name)}</b>${P.isMe ? '<span class="tag ac">You</span>' : ''}<small>${cname(P.k)} · ${role(posName(P.pos))}${posName(P.pos)}</small></div>
+        <div class="pk">${P.hid ? crest(-1, 38) + '<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span>' : `${crest(P.t, 38)}<span><b style="color:${TIERC[P.t]}">${TIERS[P.t]} ${DIV[P.d]}</b><small>${P.lp} LP · Level ${P.lvl}</small></span>`}</div>
+        ${P.hid ? '<div class="ps mu2">No stats</div>' : `<div class="ps"><div class="wl"><span class="win">${P.w}W</span><span class="bar2"><i style="width:${P.wr}%"></i></span><span class="loss">${g - P.w}L</span></div><small><b class="${P.wr >= 50 ? 'win' : 'loss'}">${P.wr}%</b> ranked</small></div>
+        <div class="ps"><div class="pcs"><b class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</b><small>${P.games} games</small></div><small><b style="color:var(--tx)">${kda}</b> KDA on ${esc(cname(P.k))}</small></div>
+        <span class="form">${P.form.map((x) => `<i class="${x ? 'w' : ''}"></i>`).join('')}</span>`}
+      </div>
+      <div class="pb">
+        <div class="pbh">${esc(cname(P.k))}<span class="row" style="gap:4px">${P.spells.map(spell).join('')}</span></div>
+        <div class="pbr"><span class="key">${rune(rp.perks[0])}</span><span class="rg">${rp.perks.slice(1, 4).map(rune).join('')}</span></div>
+        <div class="pbr sm"><span class="rg">${rp.perks.slice(4, 6).map(rune).join('')}</span><i class="dv"></i><span class="rg sh">${rp.shards.map(rune).join('')}</span></div>
+        <dl class="lxd"><div><dt>KDA</dt><dd>${P.kda.map((x) => x.toFixed(1)).join('/')}</dd></div><div><dt>Games</dt><dd>${P.games}</dd></div><div><dt>Win rate</dt><dd class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</dd></div></dl>
+        ${P.hid ? '' : `<button class="btn sm" data-a="openp" data-v="${esc(P.name)}">${ic('profile')}Profile</button>`}
+      </div></div></div>`;
   };
-  const team = (c, t, L, bans) => {
-    const Ps = L.map((p, i) => liveP(p, i + (c === 'red' ? 5 : 0))), known = Ps.filter((x) => !x.hid);
-    const avg = Math.round(known.reduce((s, x) => s + x.t * 400 + x.d * 100 + x.lp, 0) / known.length);
-    return `<section class="card lt ${c}" aria-label="${t}"><div class="lth"><i class="dotc"></i><h2>${t}</h2><span class="mu">${c === 'blue' ? 'Blue side' : 'Red side'} · Average ${absRank(avg).t}</span><span class="sp"></span><span class="mu" style="font-size:12px">Bans</span><span class="row" style="gap:4px">${bans.map((b) => ch(b, 26, 'ban')).join('')}</span></div>
-      <div class="lhd"><span></span><span></span><span></span><span>Player</span><span>Rank</span><span>Ranked</span><span>Champion</span><span>Mastery</span><span>Form</span><span></span></div>
-      <div class="in2">${Ps.map((P) => row(P, c)).join('')}</div></section>`;
-  };
-  return `<div class="lv"><div class="lvt"><span class="row" style="gap:10px"><i class="recdot"></i><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
-  ${team('blue', 'Your team', LIVE.blue, ['Zed', 'Yasuo', 'LeeSin', 'Draven', 'Pyke'])}${team('red', 'Enemy team', LIVE.red, ['Thresh', 'Akali', 'Viktor', 'Blitzcrank', 'Rengar'])}</div>`;
+  const team = (c, L) => `<div class="lteam ${c}">${L.map((p, i) => card(liveP(p, i + (c === 'red' ? 5 : 0)))).join('')}</div>`;
+  return `<div class="lv"><div class="lvt"><span class="row" style="gap:10px"><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
+  ${team('blue', LIVE.blue)}${team('red', LIVE.red)}</div>`;
 }
 /* Spielablauf im Demo */
 function setGame(g) {
@@ -550,7 +548,7 @@ document.addEventListener('click', (e) => {
     case 'csort': S.csort = v; render(false); break;
     case 'pc': S.pc = v; render(false); break;
     case 'pclear': S.pq = 'all'; S.pc = 'all'; render(false); break;
-    case 'lopen': { S.lopen = S.lopen === v ? null : v; const r = t.closest('.lr'); $$('.lr.open').forEach((x) => x !== r && x.classList.remove('open')); if (S.lopen) { render(false); const r2 = $(`.lr[data-k="${v}"]`); r2.classList.remove('open'); r2.getBoundingClientRect(); r2.classList.add('open'); } else r.classList.remove('open'); break; }
+    case 'lopen': { S.lopen = S.lopen === v ? null : v; $$('.pc2').forEach((x) => { const on = x.dataset.k === S.lopen; x.classList.toggle('fl', on); x.setAttribute('aria-pressed', on); }); break; }
     case 'mopen': { S.open = S.open === v ? null : v; const r = t.closest('.mr'); if (S.open) { $$('.mr.open').forEach((x) => { x.classList.remove('open'); }); $('.mb>div', r).innerHTML = matchDetail(MATCHES.find((m) => m.id === v)); requestAnimationFrame(() => { r.classList.add('open'); after(); }); } else r.classList.remove('open'); t.setAttribute('aria-expanded', !!S.open); break; }
     case 'more-m': { const ml = $('#ml'); for (let i = 0; i < 3; i++) ml.insertAdjacentHTML('beforeend', '<div class="skel" style="height:80px;border-radius:16px"></div>'); t.disabled = true; setTimeout(() => { S.shown += 4; render(false); }, 700); break; }
     // Suche
@@ -586,7 +584,7 @@ document.addEventListener('keydown', (e) => {
 });
 /* Lichtkegel: Karten leuchten dort, wo die Maus ist */
 document.addEventListener('pointermove', (e) => {
-  const el = e.target.closest?.('.card,.ar,.mr,.lr,.kpi,.sg,.fact,.acct,.pc');
+  const el = e.target.closest?.('.card,.ar,.mr,.lr,.kpi,.sg,.fact,.acct,.pc,.pf');
   if (!el) return;
   const r = el.getBoundingClientRect();
   el.style.setProperty('--mx', e.clientX - r.left + 'px'); el.style.setProperty('--my', e.clientY - r.top + 'px');
@@ -621,3 +619,4 @@ function go(v, keep = false) { if (v === 'profile' && !keep) S.prof = null; S.vi
 $('#view').addEventListener('scroll', () => $('#top').classList.toggle('scrolled', $('#view').scrollTop > 4));
 addEventListener('resize', () => { segs(); pill(); if (S.view === 'accounts') chart(accOf(S.sel)); });
 render();
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('pc2')) { e.preventDefault(); e.target.click(); } });
