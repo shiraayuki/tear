@@ -34,7 +34,9 @@ export const S = $state({
   /** Champion für den Hintergrund (Data-Dragon-ID) */
   wall: null as string | null,
   palette: false,
-  /** Seitenleiste eingeklappt */
+  /** Riot-Daten (Schlüssel) und eigener Server vorhanden? Ohne Schlüssel (öffentliche Version, bis Riot zustimmt)
+      gibt es nur Accounts, Wechsel, Queue, Draft ohne Counter und Settings. */
+  caps: { riot: true, server: true },
   platform: (localStorage.getItem('tear.platform') || 'euw1') as string,
   platforms: [] as [string, string][],
 });
@@ -63,9 +65,13 @@ export function go(h: string) {
   else location.hash = h;
 }
 
+/** Seite braucht Riot-Daten und ist ohne Schlüssel ausgegraut */
+export const off = (v: string) => !S.caps.riot && (v === 'profile' || v === 'search');
+
 export function route() {
   const [v, ...r] = (location.hash.slice(1) || 'accounts').split('/');
-  const view = (NAV.some((n) => n[0] === v) ? v : 'accounts') as View;
+  const view = (NAV.some((n) => n[0] === v) && !off(v) ? v : 'accounts') as View;
+  if (off(v)) history.replaceState(null, '', '#accounts');
   S.view = view;
   S.sub = view === 'profile' || view === 'search' ? r.join('/') : '';
 }

@@ -163,9 +163,12 @@ dialog::backdrop{background:rgba(4,4,7,.72)}
 .fm .autos .opt>div:first-child{min-width:96px}
 /* Titelleiste: Suche in der Mitte der Seite, Fensterknöpfe rechts */
 #top .sbtn{position:absolute;left:50%;transform:translateX(-50%);margin:0}
-#top>.sbtn+*{margin-left:auto}
+#top>:not(.sbtn){margin-left:auto} #top>:not(.sbtn)~*{margin-left:0}
 /* Live: Karten per Ziehen auf die richtige Rolle tauschen */
 .lsl{display:grid;min-width:0;min-height:0;border-radius:16px;transition:box-shadow .2s,opacity .2s}
 .lsl[draggable=true]{cursor:grab}
 .lsl.drg{opacity:.45}
 .lsl.over{box-shadow:0 0 0 2px var(--ac),0 0 24px -4px rgba(124,108,255,.7)}
+/* Ohne Riot-Schlüssel: Seiten, die Riot-Daten brauchen, ausgegraut */
+.ni.off{opacity:.38;cursor:default} .ni.off:hover{color:var(--mu)} .ni.off:hover .i{transform:none}
+.lower.solo{grid-template-columns:minmax(0,1fr)!important;max-width:560px;margin:0 auto;width:100%}

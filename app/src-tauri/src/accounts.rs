@@ -88,6 +88,41 @@ impl Service {
         Ok(())
     }
 
+    /// Ohne Riot-Schlüssel: Bild, Level und Rang des eingeloggten Accounts aus dem League-Client
+    /// übernehmen und neue LP-Stände in den Verlauf schreiben.
+    pub async fn record_lcu(&self, lcu: &crate::lcu::Lcu, puuid: &str, code: &str) {
+        let (s, r) = tokio::join!(lcu.call("/lol-summoner/v1/current-summoner"), lcu.call("/lol-ranked/v1/current-ranked-stats"));
+        if let Some(s) = s {
+            if let Some(mut p) = self.db.player(puuid) {
+                let (icon, level) = (s["profileIconId"].as_i64().unwrap_or(p.icon), s["summonerLevel"].as_i64().unwrap_or(p.level));
+                // `updated` gesetzt, damit Bild und Rang auch ohne Riot-Daten angezeigt werden
+                if icon != p.icon || level != p.level || p.updated == 0 {
+                    p.icon = icon;
+                    p.level = level;
+                    p.updated = now_ms();
+                    self.db.save_player(&p);
+                }
+            }
+        }
+        let Some(r) = r else { return };
+        let t = now_ms();
+        let mut ranks = Vec::new();
+        for (q, key) in [("solo", "RANKED_SOLO_5x5"), ("flex", "RANKED_FLEX_SR")] {
+            let e = &r["queueMap"][key];
+            let tier = e["tier"].as_str().unwrap_or_default();
+            let div = e["division"].as_str().unwrap_or_default();
+            let lp = e["leaguePoints"].as_i64().unwrap_or(0);
+            let (w, l) = (e["wins"].as_i64().unwrap_or(0), e["losses"].as_i64().unwrap_or(0));
+            let Some(abs) = abs_lp(tier, div, lp) else { continue };
+            ranks.push(json!({"q": q, "tier": tier, "div": div, "lp": lp, "w": w, "l": l}));
+            if !self.db.lp_last(puuid, q).is_some_and(|(a, lw, ll, _)| a == abs && lw == w && ll == l) {
+                self.db.lp_add(puuid, q, t, abs, w, l);
+            }
+        }
+        let _ = code;
+        self.db.set_ranks(puuid, &Value::Array(ranks), t);
+    }
+
     /// LP aller Accounts aufzeichnen (im Hintergrund, alle paar Minuten).
     pub async fn record_all(&self) {
         for a in self.db.accounts() {
@@ -155,8 +190,10 @@ impl Service {
         let sess = riotclient::read_session().and_then(|b| secret::protect(&b)).ok_or("no_session")?;
         let code = st["platform"].as_str().unwrap_or("euw1").to_string();
         self.db.save_account(&puuid, &code, st["name"].as_str().unwrap_or_default(), st["tag"].as_str().unwrap_or_default(), Some(&sess), now_ms());
-        let _ = self.refresh(&puuid, &code, false).await;
-        let _ = self.record_lp(&puuid, &code).await;
+        if self.has_riot() {
+            let _ = self.refresh(&puuid, &code, false).await;
+            let _ = self.record_lp(&puuid, &code).await;
+        }
         Ok(st)
     }
 

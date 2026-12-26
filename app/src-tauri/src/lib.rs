@@ -87,6 +87,17 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
             }
             app.svc.db.kv_set("me", &m, service::now_ms());
             m["live"] = json!(true);
+            // Ohne Riot-Schlüssel: Rang und Bild aus dem League-Client, höchstens einmal pro Minute
+            if !app.svc.has_riot() {
+                if let Some(id) = m["puuid"].as_str() {
+                    static LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+                    let now = service::now_ms();
+                    if now - LAST.load(std::sync::atomic::Ordering::Relaxed) > 60_000 {
+                        LAST.store(now, std::sync::atomic::Ordering::Relaxed);
+                        app.svc.record_lcu(l, id, m["platform"].as_str().unwrap_or("euw1")).await;
+                    }
+                }
+            }
             // Platzierungsspiele aus dem Client merken (Riots Schnittstelle kennt sie nicht)
             if let (Some(id), Some(r)) = (m["puuid"].as_str(), l.call("/lol-ranked/v1/current-ranked-stats").await) {
                 let q = &r["queueMap"]["RANKED_SOLO_5x5"];
@@ -198,6 +209,15 @@ async fn account_switch(app: State<'_, App>, puuid: String) -> R<()> {
 
 #[tauri::command]
 async fn record_lp(app: State<'_, App>, puuid: String, platform: String) -> R<()> {
+    if !app.svc.has_riot() {
+        // Ohne Riot-Schlüssel nur der eingeloggte Account, über den League-Client
+        if let Some(l) = &app.lcu {
+            if l.me().await.is_some() {
+                app.svc.record_lcu(l, &puuid, &platform).await;
+            }
+        }
+        return Ok(());
+    }
     app.svc.record_lp(&puuid, &platform).await
 }
 
@@ -256,6 +276,12 @@ async fn copy_settings(app: State<'_, App>, targets: Vec<String>, what: Vec<Stri
 #[tauri::command]
 fn copy_cancel(app: State<'_, App>, targets: Vec<String>) {
     app.svc.copy_cancel(&targets);
+}
+
+/// Was ohne Weiteres geht: Riot-Daten (Schlüssel) und der eigene Server (Counter, Werte aller Spieler).
+#[tauri::command]
+fn caps(app: State<'_, App>) -> Value {
+    json!({"riot": app.svc.has_riot(), "server": app.stats.enabled()})
 }
 
 #[tauri::command]
@@ -376,6 +402,9 @@ pub fn run() {
                 .timeout(std::time::Duration::from_secs(15))
                 .build()?;
             let src = riot::direct::RiotDirect::from_env(http.clone()).map(|d| Arc::new(d) as Arc<dyn riot::DataSource>);
+            // Nur in der Entwicklung: so tun, als gäbe es keinen Riot-Schlüssel (öffentliche Version testen)
+            #[cfg(debug_assertions)]
+            let src = if std::env::var_os("TEAR_NO_RIOT").is_some() { None } else { src };
             let svc = Service::new(db, src, app.handle().clone());
             tray::create(app.handle())?;
             app.manage(App { svc, http, lcu: if no_client { None } else { lcu::Lcu::new() }, rc: if no_client { None } else { riotclient::RiotClient::new() }, stats: stats::Stats::new() });
@@ -435,6 +464,7 @@ pub fn run() {
             copy_settings,
             copy_cancel,
             copy_auto,
+            caps,
             copy_auto_set,
             live_game,
             live_player,

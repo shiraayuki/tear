@@ -231,7 +231,7 @@
       }
     } catch (e) { liveErr = errText(e); liveT = setTimeout(loadLive, 30_000); }
   }
-  $effect(() => { if (kind === 'live') untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; flip = ''; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
+  $effect(() => { if (kind === 'live' && S.caps.riot) untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; flip = ''; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
   onDestroy(() => clearTimeout(liveT));
   const sides = $derived.by(() => {
     if (!live) return [];
@@ -247,7 +247,7 @@
     lc = await api.liveClient().catch(() => null);
     lcT = setTimeout(pollLc, 3000);
   }
-  $effect(() => { if (kind === 'live') untrack(pollLc); else { clearTimeout(lcT); lc = null; } });
+  $effect(() => { if (kind === 'live' && S.caps.riot) untrack(pollLc); else { clearTimeout(lcT); lc = null; } });
   onDestroy(() => clearTimeout(lcT));
   const lcOf = (p: LivePart) => lc?.p.find((x) => x.champ.toLowerCase() === (champKey(p.champ) ?? '').toLowerCase()) ?? null;
   const LANES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
@@ -444,7 +444,8 @@
         </section>
       {/each}
     </div>
-    <div class="lower">
+    <div class={['lower', !S.caps.riot && !S.caps.server && 'solo']}>
+      {#if S.caps.riot || S.caps.server}
       <section class="card" aria-label="Suggestions"><div class="ch2"><h2>Suggestions</h2>{#if laneOpp}<span class="mu" style="font-size:12px">vs {champName(laneOpp)}</span>{/if}</div>
         {#if sugs.length}
           <div class="sug" role="radiogroup" aria-label="Champion suggestions">
@@ -462,6 +463,7 @@
           <div class="rn"><span class="key">{@html runeImg(page.perks[0])}</span><span class="rg">{@html page.perks.slice(1, 4).map(runeImg).join('')}</span><i class="dv"></i><span class="rg">{@html page.perks.slice(4, 6).map(runeImg).join('')}</span><i class="dv"></i><span class="rg sh">{@html page.shards.map(runeImg).join('')}</span>{#if page.spells.length}<i class="dv"></i><span class="rg">{@html page.spells.map(spellIt).join('')}</span>{/if}</div>
         {:else}<p class="mu">No games with {sel ? champName(sel) : 'this champion'} yet</p>{/if}
       </section>
+      {/if}
       <section class="card" aria-label="Team check"><div class="ch2"><h2>Team check</h2></div>
         <div class="mix">
           {#each [['You', tA], ['Enemy', tE]] as [t, x] (t)}
@@ -474,7 +476,9 @@
     </div>
   </div></div>
 {:else if kind === 'live'}
-  {#if live}
+  {#if !S.caps.riot}
+    <div class="page"><div class="stage"><div class="qv"><h2>In game</h2></div></div></div>
+  {:else if live}
     {@const myT = meLive?.team ?? 100}
     {@const mL = meLive ? lcOf(meLive) : null}
     {@const oL = oppLive ? lcOf(oppLive) : null}

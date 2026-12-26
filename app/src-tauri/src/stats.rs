@@ -48,6 +48,10 @@ impl Stats {
         }
     }
 
+    pub fn enabled(&self) -> bool {
+        self.base.is_some()
+    }
+
     async fn get(&self, path: &str) -> R<Value> {
         let base = self.base.as_ref().ok_or("no_server")?;
         if let Some((t, v)) = self.cache.lock().unwrap().get(path) {

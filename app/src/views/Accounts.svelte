@@ -193,7 +193,7 @@
     </section>
 
     <section class="card det" aria-label={looked.name}>
-      <div class="dhead">{@html av(looked.icon, looked.name, 56)}<div class="sp" style="min-width:0"><h2 class="cut"><a href="#profile/{looked.platform}/{looked.puuid}">{looked.name} <span class="mu2">#{looked.tag}</span></a></h2><span class="mu">Level {looked.level} · {platLabel(looked.platform)}</span></div></div>
+      <div class="dhead">{@html av(looked.icon, looked.name, 56)}<div class="sp" style="min-width:0"><h2 class="cut">{#if S.caps.riot}<a href="#profile/{looked.platform}/{looked.puuid}">{looked.name} <span class="mu2">#{looked.tag}</span></a>{:else}{looked.name} <span class="mu2">#{looked.tag}</span>{/if}</h2><span class="mu">Level {looked.level} · {platLabel(looked.platform)}</span></div></div>
       {#if looked.expired || !looked.login}<div class="warnb">{@html ic('lock')}<span class="sp"><b>Login expired</b><br>Log in once more to switch to this account.</span><button class="btn sm" onclick={() => relogin(looked)}>Log in again</button></div>{/if}
       {#if r.none}
         <div class="empty">{@html crest(null, 72)}<h2>{looked.prov ? 'Placement games' : 'Unranked'}</h2>

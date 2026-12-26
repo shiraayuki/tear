@@ -42,6 +42,11 @@ impl Service {
         Self { db, src, app, locks: AMutex::new(HashMap::new()) }
     }
 
+    /// Ohne Riot-Schlüssel (öffentliche Version, bis Riot zustimmt) laufen nur Teile über den League-Client.
+    pub fn has_riot(&self) -> bool {
+        self.src.is_some()
+    }
+
     pub(crate) fn src(&self) -> R<&Arc<dyn DataSource>> {
         self.src.as_ref().ok_or_else(|| RiotError::NoSource.code())
     }
@@ -56,6 +61,13 @@ impl Service {
         let key = format!("{}#{}", name.trim().to_lowercase(), tag.trim().to_lowercase());
         if let Some(puuid) = self.db.riot_id(&key) {
             self.db.touch_player(&puuid, p.code, "", "");
+            return Ok(puuid);
+        }
+        // Ohne Riot-Schlüssel: eigene, feste ID aus Server und Name#Tag (reicht für Accounts und Wechsel)
+        if !self.has_riot() {
+            let puuid = format!("local-{}-{key}", p.code);
+            self.db.set_riot_id(&key, &puuid);
+            self.db.touch_player(&puuid, p.code, name.trim(), tag.trim());
             return Ok(puuid);
         }
         let acc = self.src()?.account_by_riot_id(p, name.trim(), tag.trim()).await.map_err(e)?;

@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
-  import { S, NAV, route, go, saveOpt, navOf, accOf, DEV, PERSONAL } from './lib/store.svelte';
+  import { S, NAV, route, go, saveOpt, navOf, accOf, off, DEV, PERSONAL } from './lib/store.svelte';
   import { api } from './lib/api';
   import { D, loadAccounts, switchTo, addAccount, isActive } from './lib/acc.svelte';
   import { checkUpdate } from './lib/update';
@@ -83,9 +83,9 @@
     const el = document.activeElement as HTMLElement;
     const typing = el?.matches('input,select,textarea');
     if (D.d) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); S.palette = !S.palette; return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.caps.riot) S.palette = !S.palette; return; }
     if (typing || S.palette || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.found')) return;
-    if (/^[1-5]$/.test(e.key)) go(NAV[+e.key - 1][0]);
+    if (/^[1-5]$/.test(e.key) && !off(NAV[+e.key - 1][0])) go(NAV[+e.key - 1][0]);
   }
 
   // Eigener Account: beim Start und alle 10 s aus dem League-Client
@@ -173,6 +173,7 @@
     const meT = setInterval(checkMe, 10_000);
     const un = listen<string>('settings-copied', (e) => { const a = accOf(e.payload); if (a) toast(`Settings copied to ${a.name}`); });
     if (S.opt.update) setTimeout(() => checkUpdate(false), 8000);
+    api.caps().then((c) => { S.caps = c; route(); }).catch(() => {});
     route();
     addEventListener('hashchange', route);
     // Splash wie im Mockup, aber nur bis zum ersten Bild
@@ -198,7 +199,8 @@
     <div class="logo">{@html LOGO}<span>Tear</span></div>
     <nav class="nav" aria-label="Main navigation" bind:this={nav}><span class="pill" style="transform:translateY({Math.max(0, pillY)}px);opacity:{pillY < 0 ? 0 : 1}"></span>
       {#each NAV as [v, t], i (v)}
-        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{/if}</a>
+        {#if off(v)}<span class="ni off" aria-disabled="true" data-tip="Coming soon">{@html ic(v)}<span>{t}</span></span>{:else}
+        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{/if}</a>{/if}
       {/each}
     </nav>
     <div class="side-foot">
@@ -213,7 +215,7 @@
   </aside>
   <div id="main"><div id="aura" aria-hidden="true"><i></i><i></i><i></i></div>
     <header id="top" class={{ scrolled }} data-tauri-drag-region>
-      <button class="sbtn" onclick={() => (S.palette = true)}>{@html ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+      {#if S.caps.riot}<button class="sbtn" onclick={() => (S.palette = true)}>{@html ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>{/if}
       {#if S.accounts.length && S.game.phase === 'Closed'}<button class="btn sm" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
       {:else if S.game.phase === 'Starting'}<span class="tag" role="status"><span class="spin"></span>Starting</span>{/if}
       <div class="wc" role="group" aria-label="Window">

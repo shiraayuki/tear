@@ -87,6 +87,7 @@ export const api = {
   importRunes: (name: string, styles: number[], perks: number[]) => invoke('import_runes', { name, styles, perks }),
   copySettings: (targets: string[], what: string[]) => invoke('copy_settings', { targets, what }),
   copyCancel: (targets: string[]) => invoke('copy_cancel', { targets }),
+  caps: () => invoke<{ riot: boolean; server: boolean }>('caps'),
   copyAuto: () => invoke<string | null>('copy_auto'),
   copyAutoSet: (main: string | null) => invoke('copy_auto_set', { main }),
   live: (puuid: string, platform: string) => invoke<LiveGame | null>('live_game', { puuid, platform }),
