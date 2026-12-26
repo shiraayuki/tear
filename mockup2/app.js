@@ -16,7 +16,7 @@ const av = (icon, s = 36, c = '') => `<span class="av ${c}" style="--s:${s}px" a
 const item = (id) => `<span class="it">${id ? img(`${DD}/cdn/${VER}/img/item/${id}.png`) : ''}</span>`;
 const spell = (k) => `<span class="it">${img(`${DD}/cdn/${VER}/img/spell/${k}.png`)}</span>`;
 const crest = (t, s = 40) => `<img class="crest" style="--s:${s}px" src="${CREST}${t < 0 ? 'unranked' : TIERS[t].toLowerCase()}.svg" alt="" onerror="this.style.visibility='hidden'">`;
-let RUNES = {};
+let RUNES = {}, TREES = [];
 const rune = (id) => (RUNES[id] ? img(`${DD}/cdn/img/${RUNES[id]}`) : '<img alt="">');
 const runes = (r) => `<div class="rn"><span class="key">${rune(r.perks[0])}</span><span class="rg">${r.perks.slice(1, 4).map(rune).join('')}</span><i class="dv"></i><span class="rg">${r.perks.slice(4, 6).map(rune).join('')}</span><i class="dv"></i><span class="rg sh">${r.shards.map(rune).join('')}</span></div>`;
 const rankTxt = (a) => (a.tier < 0 ? 'Unranked' : a.tier >= 7 ? 'Master' : `${TIERS[a.tier]} ${DIV[a.div]}`);
@@ -41,6 +41,7 @@ const me = () => accOf(S.active);
     const [c, r] = await Promise.all([fetch(`${DD}/cdn/${VER}/data/en_US/champion.json`).then((x) => x.json()), fetch(`${DD}/cdn/${VER}/data/en_US/runesReforged.json`).then((x) => x.json())]);
     S.all = Object.values(c.data).map((x) => ({ k: x.id, n: x.name })).sort((a, b) => a.n.localeCompare(b.n));
     S.all.forEach((x) => { if (!CH[x.k]) CH[x.k] = [x.n, 'MIDDLE']; });
+    TREES = r;
     for (const st of r) { RUNES[st.id] = st.icon; for (const sl of st.slots) for (const p of sl.runes) RUNES[p.id] = p.icon; }
     const dom = r.find((x) => x.id === 8100), sor = r.find((x) => x.id === 8200);
     if (dom && sor) STATS.Ahri.runes.perks = [dom.slots[0].runes[0].id, dom.slots[1].runes[0].id, dom.slots[2].runes[0].id, dom.slots[3].runes[0].id, sor.slots[1].runes[0].id, sor.slots[2].runes[1].id];
@@ -246,7 +247,7 @@ function gDraft() {
   return `<div class="dr"><section class="card strip" aria-label="Champion select">
     <div class="bans" aria-label="Your bans">${D.bansA.map((b) => `<span ${b ? `data-tip="Banned: ${esc(cname(b))}"` : ''}>${ch(b, 36, 'ban')}</span>`).join('')}</div>
     <div class="dtm"><div class="dring ${low ? 'low' : ''}"><svg viewBox="0 0 64 64"><circle class="tr" cx="32" cy="32" r="29"/><circle class="pr" id="dr" cx="32" cy="32" r="29" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - (dLeft / 30) * 100}"/></svg><b id="dl" role="timer">${dLeft}</b></div>
-      <button class="btn sm dodge ${dAsk ? 'ask' : 'dng'}" data-a="dodge">${dAsk ? 'Confirm dodge' : 'Dodge'}</button></div>
+      <button class="dodge ${dAsk ? 'ask' : ''}" data-a="dodge">${dAsk ? 'Confirm dodge' : 'Dodge'}</button></div>
     <div class="bans e" aria-label="Enemy bans">${D.bansE.map((b) => `<span ${b ? `data-tip="Banned: ${esc(cname(b))}"` : ''}>${ch(b, 36, 'ban')}</span>`).join('')}</div></section>
   <div class="teams"><section class="card" aria-label="Your team"><div class="ch2"><h2>Your team</h2></div>${D.my.map((p, i) => slot(p, i)).join('')}</section>
     <section class="card en" aria-label="Enemy team"><div class="ch2"><span class="mu" style="font-size:12px;font-weight:600">Counters</span><h2 style="text-align:right">Enemy</h2></div>${D.their.map((p, i) => slot(p, i, true)).join('')}</section></div>
@@ -285,32 +286,35 @@ function livePanel() {
   const L = liveSum(), m = L.me, o = L.op, mn = Math.max(1, L.min);
   const vs = (t, a, b, lo = false) => { const sum = a + b || 1, good = lo ? a <= b : a >= b; return `<div class="vsr"><span class="${good ? 'win' : ''}">${a}</span><div><small>${t}</small><span class="vsb"><i style="width:${(a / sum) * 100}%"></i><i style="width:${(b / sum) * 100}%"></i></span></div><span class="${good ? '' : 'loss'}">${b}</span></div>`; };
   const tile = (t, v, x = '') => `<div class="lst"><small>${t}</small><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
-  return `<section class="card lsc" aria-label="Score"><div class="lsk"><b class="bl">${L.bk}</b><span>Kills</span><b class="rd">${L.rk}</b></div>
-      ${vs('Towers', 2, 1)}${vs('Dragons', 1, 0)}${vs('Void grubs', 2, 1)}</section>
+  return [`<section class="card lsc" aria-label="Score"><div class="lsk"><b class="bl">${L.bk}</b><span>Kills</span><b class="rd">${L.rk}</b></div>
+      <div class="lob">${[['Towers', 2, 1], ['Dragons', 1, 0], ['Grubs', 2, 1]].map(([t, a, b]) => `<span><b class="bl">${a}</b><small>${t}</small><b class="rd">${b}</b></span>`).join('')}</div></section>
     <section class="card" aria-label="You"><div class="ch2"><h2>You</h2><span class="mu" style="font-size:12px">${ch('Ahri', 22)} Level ${m.lvl}</span></div>
-      <div class="lsg">${tile('KDA', `${m.k}/${m.d}/${m.a}`, ((m.k + m.a) / Math.max(1, m.d)).toFixed(1) + ' ratio')}${tile('CS/min', (m.cs / mn).toFixed(1), m.cs + ' CS')}${tile('Kill part.', L.kp + '%')}${tile('Gold', (L.gold / 1000).toFixed(1) + 'k')}${tile('Vision', L.vis)}${tile('Level', m.lvl)}</div></section>
-    <section class="card" aria-label="Against your lane opponent"><div class="ch2"><h2>vs ${ch('Talon', 22)} Talon</h2></div>
-      ${vs('CS/min', +(m.cs / mn).toFixed(1), +(o.cs / mn).toFixed(1))}${vs('Kills', m.k, o.k)}${vs('Deaths', m.d, o.d, true)}${vs('Level', m.lvl, o.lvl)}</section>`;
+      <div class="lsg">${tile('KDA', `${m.k}/${m.d}/${m.a}`, ((m.k + m.a) / Math.max(1, m.d)).toFixed(1) + ' ratio')}${tile('CS/min', (m.cs / mn).toFixed(1), m.cs + ' CS')}${tile('Kill part.', L.kp + '%')}${tile('Gold', (L.gold / 1000).toFixed(1) + 'k')}${tile('Vision', L.vis)}${tile('Level', m.lvl)}</div></section>`,
+    `<section class="card lvs" aria-label="Against your lane opponent"><div class="ch2"><h2>vs ${ch('Talon', 22)} Talon</h2></div>
+      ${vs('CS/min', +(m.cs / mn).toFixed(1), +(o.cs / mn).toFixed(1))}${vs('Kills', m.k, o.k)}${vs('Deaths', m.d, o.d, true)}${vs('Assists', m.a, o.a)}${vs('Level', m.lvl, o.lvl)}${vs('Vision', L.vis, Math.max(0, L.vis - 2))}</section>`];
 }
 function liveTick() {
   const L = liveSum();
   $$('.pc2 [data-lv]').forEach((e) => { const x = L.P[+e.dataset.lv]; e.innerHTML = `<b>${x.k}/${x.d}/${x.a}</b><span>${x.cs} CS</span><span>Lv ${x.lvl}</span>`; });
-  const p = $('#lpanel'); if (p) p.innerHTML = livePanel();
+  const a = $('#lpa'), b = $('#lpb'); if (a) { const [x, y] = livePanel(); a.innerHTML = x; b.innerHTML = y; }
 }
 function livePerks(P) {
-  // volle Runenseite für die aufgeklappte Zeile: aus den echten Bäumen, sonst Ahri-Seite
-  const st = STATS.Ahri.runes;
-  return { perks: [P.key, ...st.perks.slice(1)], shards: st.shards };
+  // Runenseite passend zum Hauptbaum und Nebenbaum des Spielers
+  const tp = TREES.find((t) => t.id === P.prim), ts = TREES.find((t) => t.id === P.sec), n = P.i ?? 0;
+  const SH = { TOP: [5005, 5008, 5001], JUNGLE: [5005, 5008, 5001], MIDDLE: [5008, 5008, 5001], BOTTOM: [5005, 5008, 5001], UTILITY: [5008, 5008, 5001] }[P.pos];
+  if (!tp || !ts) return { perks: [P.key, P.prim, P.prim, P.prim, P.sec, P.sec], shards: SH };
+  const pick = (sl, j) => sl.runes[(n + j) % sl.runes.length].id;
+  return { perks: [P.key, pick(tp.slots[1], 0), pick(tp.slots[2], 1), pick(tp.slots[3], 2), pick(ts.slots[1], 0), pick(ts.slots[2 + (n % 2)], 1)], shards: SH };
 }
 function gLive() {
   const card = (P) => {
     const g = P.g, kda = ((P.kda[0] + P.kda[2]) / P.kda[1]).toFixed(2), fl = S.lopen === P.k, rp = livePerks(P);
     return `<div class="pc2 ${P.isMe ? 'me' : ''} ${P.hid ? 'hid' : ''} ${fl ? 'fl' : ''}" data-k="${P.k}" data-a="lopen" data-v="${P.k}" role="button" tabindex="0" aria-pressed="${fl}" aria-label="${P.hid ? 'Hidden player' : esc(P.name)}, ${cname(P.k)}">
-      <div class="pin">
+      ${P.isMe ? '<span class="youb">You</span>' : ''}<div class="pin">
       <div class="pf">
         <div class="part"><img src="${DD}/cdn/img/champion/loading/${P.k}_0.jpg" alt="" loading="lazy" onerror="this.src='${splash(P.k)}'"></div>
         <div class="pt"><span class="lch">${ch(P.k, 60)}<span class="lv2">${18 - (P.k.length % 5)}</span></span><span class="lsp">${P.spells.map(spell).join('')}</span><span class="lrn"><span class="k">${rune(P.key)}</span><span class="s">${rune(P.sec)}</span></span></div>
-        <div class="pn"><b>${P.hid ? 'Hidden player' : esc(P.name)}</b>${P.isMe ? '<span class="tag ac">You</span>' : ''}<small>${cname(P.k)} · ${role(posName(P.pos))}${posName(P.pos)}</small></div>
+        <div class="pn"><b>${P.hid ? 'Hidden player' : esc(P.name)}</b><small>${cname(P.k)} · ${role(posName(P.pos))}${posName(P.pos)}</small></div>
         <div class="plv" data-lv="${P.i}"></div>
         <div class="pk">${P.hid ? crest(-1, 38) + '<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span>' : `${crest(P.t, 38)}<span><b style="color:${TIERC[P.t]}">${TIERS[P.t]} ${DIV[P.d]}</b><small>${P.lp} LP · Lv ${P.lvl}</small></span>`}</div>
         ${P.hid ? '<div class="ps mu2">No stats</div>' : `<div class="ps"><div class="wl"><span class="win">${P.w}W</span><span class="bar2"><i style="width:${P.wr}%"></i></span><span class="loss">${g - P.w}L</span></div><small><b class="${P.wr >= 50 ? 'win' : 'loss'}">${P.wr}%</b> ranked</small></div>
@@ -327,8 +331,8 @@ function gLive() {
   };
   const team = (c, L) => `<div class="lteam ${c}">${L.map((p, i) => card(liveP(p, i + (c === 'red' ? 5 : 0)))).join('')}</div>`;
   afterFns.push(liveTick);
-  return `<div class="lv"><div class="lvc"><div class="lvt"><span class="row" style="gap:10px"><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
-  ${team('blue', LIVE.blue)}${team('red', LIVE.red)}</div><aside class="lpn" id="lpanel" aria-label="Live stats"></aside></div>`;
+  return `<div class="lv"><div class="lvt"><span class="row" style="gap:10px"><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
+  ${team('blue', LIVE.blue)}<aside class="lpn a" id="lpa" aria-label="Score and your stats"></aside>${team('red', LIVE.red)}<aside class="lpn b" id="lpb" aria-label="Against your lane opponent"></aside></div>`;
 }
 /* Spielablauf im Demo */
 function setGame(g) {
