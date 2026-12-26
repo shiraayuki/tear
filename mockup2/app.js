@@ -266,9 +266,36 @@ const KEYS = { TOP: [8010, 8000, 8400], JUNGLE: [8128, 8100, 8000], MIDDLE: [811
 function liveP(p, i) {
   const [k, name, t, d, wr, games, pos, isMe] = p, r = rng(31 + i * 7), K = KEYS[pos];
   const g = 80 + Math.floor(r() * 300), w = Math.round((g * wr) / 100);
-  return { k, name, t, d, wr, games, pos, isMe, hid: !name, lp: Math.floor(r() * 100), lvl: 30 + Math.floor(r() * 500), g, w,
+  return { i, k, name, t, d, wr, games, pos, isMe, hid: !name, lp: Math.floor(r() * 100), lvl: 30 + Math.floor(r() * 500), g, w,
     cwr: 44 + Math.floor(r() * 20), kda: [4 + r() * 5, 3 + r() * 4, 4 + r() * 9], mast: Math.round(games * (8000 + r() * 4000)),
     form: Array.from({ length: 10 }, () => r() < wr / 100), spells: SPELLS[pos], key: K[0], prim: K[1], sec: K[2] };
+}
+const LV0 = [[2, 1, 3, 98], [3, 2, 6, 71], [4, 1, 6, 104], [3, 1, 2, 112], [0, 2, 9, 14], [2, 2, 1, 96], [3, 3, 2, 68], [2, 3, 1, 101], [1, 2, 2, 95], [0, 0, 3, 18]];
+const LVL0 = [10, 9, 11, 9, 7, 9, 8, 10, 8, 7];
+function liveNow(i) {
+  const f = liveSec / 754, [k, d, a, cs] = LV0[i];
+  return { k: Math.floor(k * f), d: Math.floor(d * f), a: Math.floor(a * f), cs: Math.floor(cs * f), lvl: Math.min(18, Math.floor(LVL0[i] * Math.sqrt(f))) };
+}
+function liveSum() {
+  const P = Array.from({ length: 10 }, (_, i) => liveNow(i)), bk = P.slice(0, 5).reduce((s, x) => s + x.k, 0), rk = P.slice(5).reduce((s, x) => s + x.k, 0);
+  const me = P[2], op = P[7], min = liveSec / 60;
+  return { P, bk, rk, me, op, min, kp: Math.round(((me.k + me.a) / Math.max(1, bk)) * 100), gold: Math.round(500 + liveSec * 2.1 + me.k * 300 + me.a * 150 + me.cs * 21), vis: Math.round(min * 0.9) };
+}
+function livePanel() {
+  const L = liveSum(), m = L.me, o = L.op, mn = Math.max(1, L.min);
+  const vs = (t, a, b, lo = false) => { const sum = a + b || 1, good = lo ? a <= b : a >= b; return `<div class="vsr"><span class="${good ? 'win' : ''}">${a}</span><div><small>${t}</small><span class="vsb"><i style="width:${(a / sum) * 100}%"></i><i style="width:${(b / sum) * 100}%"></i></span></div><span class="${good ? '' : 'loss'}">${b}</span></div>`; };
+  const tile = (t, v, x = '') => `<div class="lst"><small>${t}</small><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
+  return `<section class="card lsc" aria-label="Score"><div class="lsk"><b class="bl">${L.bk}</b><span>Kills</span><b class="rd">${L.rk}</b></div>
+      ${vs('Towers', 2, 1)}${vs('Dragons', 1, 0)}${vs('Void grubs', 2, 1)}</section>
+    <section class="card" aria-label="You"><div class="ch2"><h2>You</h2><span class="mu" style="font-size:12px">${ch('Ahri', 22)} Level ${m.lvl}</span></div>
+      <div class="lsg">${tile('KDA', `${m.k}/${m.d}/${m.a}`, ((m.k + m.a) / Math.max(1, m.d)).toFixed(1) + ' ratio')}${tile('CS/min', (m.cs / mn).toFixed(1), m.cs + ' CS')}${tile('Kill part.', L.kp + '%')}${tile('Gold', (L.gold / 1000).toFixed(1) + 'k')}${tile('Vision', L.vis)}${tile('Level', m.lvl)}</div></section>
+    <section class="card" aria-label="Against your lane opponent"><div class="ch2"><h2>vs ${ch('Talon', 22)} Talon</h2></div>
+      ${vs('CS/min', +(m.cs / mn).toFixed(1), +(o.cs / mn).toFixed(1))}${vs('Kills', m.k, o.k)}${vs('Deaths', m.d, o.d, true)}${vs('Level', m.lvl, o.lvl)}</section>`;
+}
+function liveTick() {
+  const L = liveSum();
+  $$('.pc2 [data-lv]').forEach((e) => { const x = L.P[+e.dataset.lv]; e.innerHTML = `<b>${x.k}/${x.d}/${x.a}</b><span>${x.cs} CS</span><span>Lv ${x.lvl}</span>`; });
+  const p = $('#lpanel'); if (p) p.innerHTML = livePanel();
 }
 function livePerks(P) {
   // volle Runenseite für die aufgeklappte Zeile: aus den echten Bäumen, sonst Ahri-Seite
@@ -284,7 +311,8 @@ function gLive() {
         <div class="part"><img src="${DD}/cdn/img/champion/loading/${P.k}_0.jpg" alt="" loading="lazy" onerror="this.src='${splash(P.k)}'"></div>
         <div class="pt"><span class="lch">${ch(P.k, 60)}<span class="lv2">${18 - (P.k.length % 5)}</span></span><span class="lsp">${P.spells.map(spell).join('')}</span><span class="lrn"><span class="k">${rune(P.key)}</span><span class="s">${rune(P.sec)}</span></span></div>
         <div class="pn"><b>${P.hid ? 'Hidden player' : esc(P.name)}</b>${P.isMe ? '<span class="tag ac">You</span>' : ''}<small>${cname(P.k)} · ${role(posName(P.pos))}${posName(P.pos)}</small></div>
-        <div class="pk">${P.hid ? crest(-1, 38) + '<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span>' : `${crest(P.t, 38)}<span><b style="color:${TIERC[P.t]}">${TIERS[P.t]} ${DIV[P.d]}</b><small>${P.lp} LP · Level ${P.lvl}</small></span>`}</div>
+        <div class="plv" data-lv="${P.i}"></div>
+        <div class="pk">${P.hid ? crest(-1, 38) + '<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span>' : `${crest(P.t, 38)}<span><b style="color:${TIERC[P.t]}">${TIERS[P.t]} ${DIV[P.d]}</b><small>${P.lp} LP · Lv ${P.lvl}</small></span>`}</div>
         ${P.hid ? '<div class="ps mu2">No stats</div>' : `<div class="ps"><div class="wl"><span class="win">${P.w}W</span><span class="bar2"><i style="width:${P.wr}%"></i></span><span class="loss">${g - P.w}L</span></div><small><b class="${P.wr >= 50 ? 'win' : 'loss'}">${P.wr}%</b> ranked</small></div>
         <div class="ps"><div class="pcs"><b class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</b><small>${P.games} games</small></div><small><b style="color:var(--tx)">${kda}</b> KDA on ${esc(cname(P.k))}</small></div>
         <span class="form">${P.form.map((x) => `<i class="${x ? 'w' : ''}"></i>`).join('')}</span>`}
@@ -298,8 +326,9 @@ function gLive() {
       </div></div></div>`;
   };
   const team = (c, L) => `<div class="lteam ${c}">${L.map((p, i) => card(liveP(p, i + (c === 'red' ? 5 : 0)))).join('')}</div>`;
-  return `<div class="lv"><div class="lvt"><span class="row" style="gap:10px"><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
-  ${team('blue', LIVE.blue)}${team('red', LIVE.red)}</div>`;
+  afterFns.push(liveTick);
+  return `<div class="lv"><div class="lvc"><div class="lvt"><span class="row" style="gap:10px"><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
+  ${team('blue', LIVE.blue)}${team('red', LIVE.red)}</div><aside class="lpn" id="lpanel" aria-label="Live stats"></aside></div>`;
 }
 /* Spielablauf im Demo */
 function setGame(g) {
@@ -321,7 +350,7 @@ function setGame(g) {
       if (dLeft === 0) { setGame('live'); render(); }
     }, 1000);
   }
-  if (g === 'live') { liveSec = 754; gT = setInterval(() => { liveSec++; const e = $('#lt'); if (e) e.textContent = mmss(liveSec); }, 1000); }
+  if (g === 'live') { liveSec = 754; gT = setInterval(() => { liveSec++; const e = $('#lt'); if (e) e.textContent = mmss(liveSec); if (liveSec % 5 === 0) liveTick(); }, 1000); }
   if (g === 'starting') gT = setTimeout(() => { setGame('idle'); render(); }, 1800);
 }
 function doAccept() { accepted = true; render(false); setTimeout(() => { if (S.game === 'found') { setGame('draft'); render(); } }, 1400); }
