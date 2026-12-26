@@ -27,7 +27,7 @@ const S = {
   view: 'accounts', sel: 'a1', active: 'a1', game: 'idle', q: 'solo',
   opt: Object.assign({ autostart: false, tray: true, notify: true, update: true, wall: true, motion: false, accept: true, autoPick: true, autoBan: false, login: false }, saved.opt),
   queue: saved.queue ?? '420', pos: saved.pos ?? ['MIDDLE', 'JUNGLE'], picks: saved.picks ?? ['Ahri', 'Orianna', null], bans: saved.bans ?? ['Talon', null, null],
-  prof: null, ptab: 'matches', pq: 'all', pc: 'all', open: null, shown: 8, csort: 'g',
+  col: !!localStorage.getItem('tear2col'), prof: null, ptab: 'matches', pq: 'all', pc: 'all', open: null, shown: 8, csort: 'g',
   search: '', champ: null, cpos: 'MIDDLE', all: Object.keys(CH).map((k) => ({ k, n: cname(k) })),
 };
 const save = () => localStorage.setItem('tear2', JSON.stringify({ opt: S.opt, queue: S.queue, pos: S.pos, picks: S.picks, bans: S.bans }));
@@ -50,15 +50,17 @@ const me = () => accOf(S.active);
 })();
 
 /* ---------- Seitenleiste und Titelleiste ---------- */
+IC.panel = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/>';
 const NAV = [['accounts', 'Accounts', 'accounts'], ['game', 'Game', 'game'], ['profile', 'Profile', 'profile'], ['search', 'Search', 'search'], ['settings', 'Settings', 'settings']];
 const LOGO = `<svg viewBox="0 0 24 24"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A598FF"/><stop offset="1" stop-color="#5CD0FF"/></linearGradient></defs><path d="M12 2.5c3.6 4.4 6.5 7.9 6.5 11.4a6.5 6.5 0 0 1-13 0C5.5 10.4 8.4 6.9 12 2.5z" fill="url(#lg)"/><path d="M9.2 14.2a3 3 0 0 0 2.6 2.9" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/></svg>`;
 function side() {
   const a = me(), live = !['closed', 'starting'].includes(S.game);
-  $('#side').innerHTML = `<div class="logo">${LOGO}Tear</div>
-  <nav class="nav" aria-label="Main navigation"><span class="pill"></span>${NAV.map(([k, t, i], n) => `<button class="ni" data-a="nav" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${k === 'game' && ['queue', 'draft', 'live'].includes(S.game) ? '<i class="dot"></i>' : `<kbd>${n + 1}</kbd>`}</button>`).join('')}</nav>
-  <div class="side-foot"><div class="cst ${live ? 'on' : ''}"><i></i>${live ? 'League is running' : 'League is closed'}</div>
-  <button class="me" data-a="switcher" aria-haspopup="menu">${av(a.icon, 34, 'rgd')}<span class="sp"><span class="nm">${esc(a.name)} <span class="mu2">#${esc(a.tag)}</span></span><small>${rankTxt(a)}${a.tier >= 0 ? ` · ${a.lp} LP` : ''}</small></span>${ic('up')}</button></div>`;
-  $('#side .me .av').style.setProperty('--c', a.color);
+  $('#win').classList.toggle('col', !!S.col);
+  $('#side').innerHTML = `<div class="logo">${LOGO}<span>Tear</span><button class="ib tog" data-a="collapse" aria-label="${S.col ? 'Expand' : 'Collapse'} sidebar" data-tip="${S.col ? 'Expand' : 'Collapse'} · Ctrl B">${ic('panel')}</button></div>
+  <nav class="nav" aria-label="Main navigation"><span class="pill"></span>${NAV.map(([k, t, i], n) => `<button class="ni" data-a="nav" data-v="${k}" ${S.col ? `data-tip="${t}"` : ''} ${S.view === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${k === 'game' && ['queue', 'draft', 'live'].includes(S.game) ? '<i class="dot"></i>' : `<kbd>${n + 1}</kbd>`}</button>`).join('')}</nav>
+  <div class="side-foot"><div class="cst ${live ? 'on' : ''}" ${S.col ? `data-tip="${live ? 'League is running' : 'League is closed'}"` : ''}><i></i><span>${live ? 'League is running' : 'League is closed'}</span></div>
+  <button class="acct" data-a="switcher" aria-haspopup="menu" ${S.col ? `data-tip="${esc(a.name)}"` : ''}>${av(a.icon, 34, 'rgd')}<span class="sp"><span class="nm">${esc(a.name)} <span class="mu2">#${esc(a.tag)}</span></span><small>${rankTxt(a)}${a.tier >= 0 ? ` · ${a.lp} LP` : ''}</small></span>${ic('up')}</button></div>`;
+  $('#side .acct .av').style.setProperty('--c', a.color);
   pill();
 }
 let pillY = 0;
@@ -159,9 +161,9 @@ function accDetail(a) {
   ${a.expired ? `<div class="warnb">${ic('lock')}<span class="sp"><b>Login expired</b><br>Log in once more to switch to this account.</span><button class="btn sm" data-a="relogin" data-v="${a.id}">Log in again</button></div>` : ''}
   <dl class="facts">
     <div class="fact"><dt>Rank</dt><dd>${rankTxt(a)} <small>${a.lp} LP</small></dd></div>
-    <div class="fact"><dt>Today</dt><dd>${a.today ? `${a.today[0]}W ${a.today[1]}L <small class="win">${sg(a.today[2])} LP</small>` : '<small>No games</small>'}</dd></div>
+    <div class="fact"><dt>Today</dt><dd>${a.today ? `${a.today[0]}W ${a.today[1]}L <small class="win">${sg(a.today[2])} LP</small>` : 'No games<small>&nbsp;</small>'}</dd></div>
     <div class="fact"><dt>Season</dt><dd>${a.w}W ${a.l}L <small>${pct(a.w, g)}%</small></dd></div>
-    <div class="fact"><dt>Main</dt><dd class="row" style="gap:8px">${ch(a.main, 22)} <small style="color:var(--tx);font-weight:700">${cname(a.main)}</small></dd></div>
+    <div class="fact"><dt>Main</dt><dd>${cname(a.main)}<small>${posName(CH[a.main][1])}</small></dd></div>
   </dl>
   <div class="chart" id="chart" style="--c:${a.color}"></div>
   <div class="row mu" style="font-size:12px;margin-top:8px;gap:16px"><span class="row" style="gap:6px"><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke="${a.color}" stroke-width="2.5"/></svg>Recorded</span><span class="row" style="gap:6px"><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke="${a.color}" stroke-width="2.5" stroke-dasharray="4 4" opacity=".7"/></svg>Estimated from older games</span></div>`;
@@ -215,14 +217,18 @@ function gIdle() {
   ${seg('queue', QUEUES, S.queue, 'Queue')}
   ${roles ? `<div class="roles">${(S.pos[0] === 'FILL' ? [0] : [0, 1]).map((i) => `<div class="rw"><button class="rb" data-a="role" data-v="${i}" aria-haspopup="dialog" aria-label="${i ? 'Secondary' : 'Primary'} role: ${posName(S.pos[i])}">${role(posName(S.pos[i]))}</button><small>${posName(S.pos[i])}</small></div>`).join('')}</div>` : '<div style="height:24px"></div>'}
   <div class="go"><button class="btn pri lg" data-a="find" style="width:220px">Find match</button></div>
-  <div class="autos">${sw('accept', 'Auto accept')}
-  ${[['autoPick', 'picks', 'Auto pick'], ['autoBan', 'bans', 'Auto ban']].map(([k, L, t]) => `<div class="opt ${S.opt[k] ? '' : 'off'}"><div><b id="o-${k}">${t}</b></div><div class="slots">${[0, 1, 2].map((i) => `<button class="slot" data-a="cslot" data-v="${L}:${i}" data-cpk aria-label="${t} ${i + 1}: ${S[L][i] ? cname(S[L][i]) : 'empty'}" ${S[L][i] ? `data-tip="${esc(cname(S[L][i]))}"` : ''}>${S[L][i] ? ch(S[L][i], 46) : ic('plus')}<span class="n">${i + 1}</span></button>`).join('')}</div><button class="sw" role="switch" aria-checked="${S.opt[k]}" aria-labelledby="o-${k}" data-a="opt" data-v="${k}"></button></div>`).join('')}</div>
+  <div class="autos">${autos()}</div>
   </section></div>`;
+}
+function autos() {
+  return `${sw('accept', 'Auto accept')}
+  ${[['autoPick', 'picks', 'Auto pick'], ['autoBan', 'bans', 'Auto ban']].map(([k, L, t]) => `<div class="opt ${S.opt[k] ? '' : 'off'}"><div><b id="o-${k}">${t}</b></div><div class="slots">${[0, 1, 2].map((i) => `<button class="slot" data-a="cslot" data-v="${L}:${i}" data-cpk aria-label="${t} ${i + 1}: ${S[L][i] ? cname(S[L][i]) : 'empty'}" ${S[L][i] ? `data-tip="${esc(cname(S[L][i]))}"` : ''}>${S[L][i] ? ch(S[L][i], 46) : ic('plus')}<span class="n">${i + 1}</span></button>`).join('')}</div><button class="sw" role="switch" aria-checked="${S.opt[k]}" aria-labelledby="o-${k}" data-a="opt" data-v="${k}"></button></div>`).join('')}`;
 }
 function gQueue() {
   const f = S.game === 'found';
   return `${f ? '' : `<div class="stage"><div class="qv"><div class="ring q"><span class="wave"></span><span class="wave"></span><svg viewBox="0 0 220 220"><circle class="tr" cx="110" cy="110" r="106"/><circle class="pr" cx="110" cy="110" r="106" pathLength="691"/></svg><span class="tm num" id="qt">${mmss(qSec)}</span></div>
-    <h2>In queue</h2><span class="mu">${QUEUES.find((q) => q[0] === S.queue)[1]} · Estimated 1:45</span><button class="btn" data-a="cancel" style="margin-top:14px">Cancel</button></div></div>`}
+    <h2>In queue</h2><span class="mu">${QUEUES.find((q) => q[0] === S.queue)[1]} · Estimated 1:45</span><button class="btn" data-a="cancel" style="margin-top:14px">Cancel</button>
+    <div class="qa2"><b id="o-acq">Auto accept</b><button class="sw" role="switch" aria-checked="${S.opt.accept}" aria-labelledby="o-acq" data-a="opt" data-v="accept"></button></div></div></div>`}
     ${f ? `<div class="found" role="dialog" aria-label="Match found"><div class="box"><h2>Match found</h2><div class="ring"><svg viewBox="0 0 250 250"><circle class="tr" cx="125" cy="125" r="120"/><circle class="pr" id="fr" cx="125" cy="125" r="120" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
     <button class="acc-btn ${accepted ? 'ok' : ''}" data-a="accept">${accepted ? ic('check').replace('class="i"', 'class="i" style="width:46px;height:46px;stroke-width:2.6"') : 'Accept'}</button></div><span class="mu">${accepted ? 'Waiting for the other players' : S.opt.accept ? 'Auto accept is on' : '10 seconds to accept'}</span></div></div>` : ''}`;
 }
@@ -255,16 +261,47 @@ function gDraft() {
 }
 const BEAT = { Talon: ['Galio', 'Malzahar', 'Lissandra'], Sejuani: ['Lillia', 'Kindred', 'Graves'], Kaisa: ['Caitlyn', 'Draven', 'Varus'], Garen: ['Vayne', 'Quinn', 'Teemo'] };
 const beaters = (k) => BEAT[k] ?? ['Galio', 'Annie', 'Vex'];
+/* Live: wie u.gg, eine breite Zeile pro Spieler mit Zaubern, Runen, Rang, Werten und Form */
+const KEYS = { TOP: [8010, 8000, 8400], JUNGLE: [8128, 8100, 8000], MIDDLE: [8112, 8100, 8200], BOTTOM: [8021, 8000, 8100], UTILITY: [8439, 8400, 8300] };
+function liveP(p, i) {
+  const [k, name, t, d, wr, games, pos, isMe] = p, r = rng(31 + i * 7), K = KEYS[pos];
+  const g = 80 + Math.floor(r() * 300), w = Math.round((g * wr) / 100);
+  return { k, name, t, d, wr, games, pos, isMe, hid: !name, lp: Math.floor(r() * 100), lvl: 30 + Math.floor(r() * 500), g, w,
+    cwr: 44 + Math.floor(r() * 20), kda: [4 + r() * 5, 3 + r() * 4, 4 + r() * 9], mast: Math.round(games * (8000 + r() * 4000)),
+    form: Array.from({ length: 10 }, () => r() < wr / 100), spells: SPELLS[pos], key: K[0], prim: K[1], sec: K[2] };
+}
+function livePerks(P) {
+  // volle Runenseite für die aufgeklappte Zeile: aus den echten Bäumen, sonst Ahri-Seite
+  const st = STATS.Ahri.runes;
+  return { perks: [P.key, ...st.perks.slice(1)], shards: st.shards };
+}
 function gLive() {
-  const card = (p, mine) => {
-    const [k, name, t, d, wr, games, pos, isMe] = p, hid = !name;
-    return `<article class="pc ${isMe ? 'mine' : ''} ${hid ? 'hid' : ''}"><div class="art">${img(splash(k))}<span class="rl" data-tip="${posName(pos)}">${role(posName(pos))}</span></div>
-    <div class="bd"><b>${hid ? 'Hidden player' : esc(name)}</b><span class="cn">${cname(k)}</span>
-    <dl><div><dt>Rank</dt><dd>${hid ? '–' : `<span style="color:${TIERC[t]}">${TIERS[t]} ${DIV[d]}</span>`}</dd></div><div><dt>Win rate</dt><dd class="${wr >= 50 ? 'win' : 'loss'}">${hid ? '–' : wr + '%'}</dd></div>
-    <div><dt>${cname(k)}</dt><dd>${hid ? '–' : games + ' games'}</dd></div><div><dt>Mastery</dt><dd>${hid ? '–' : Math.round(games * 9.4) + 'k'}</dd></div></dl></div></article>`;
+  const row = (P, team) => {
+    const open = S.lopen === P.k, g = P.g, kda = ((P.kda[0] + P.kda[2]) / P.kda[1]).toFixed(2);
+    return `<div data-k="${P.k}" class="lr ${P.isMe ? 'me' : ''} ${P.hid ? 'hid' : ''} ${open ? 'open' : ''}"><button class="lrh" data-a="lopen" data-v="${P.k}" aria-expanded="${open}">
+      <span class="lch">${ch(P.k, 56)}<span class="lv2">${18 - (P.k.length % 5)}</span></span>
+      <span class="lsp">${P.spells.map(spell).join('')}</span>
+      <span class="lrn"><span class="k">${rune(P.key)}</span><span class="s">${rune(P.sec)}</span></span>
+      <span class="lnm"><b>${P.hid ? 'Hidden player' : esc(P.name)}${P.isMe ? ' <span class="tag ac">You</span>' : ''}</b><small>${cname(P.k)} · ${role(posName(P.pos))}${posName(P.pos)}</small></span>
+      <span class="lrk">${P.hid ? crest(-1, 40) + '<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span>' : `${crest(P.t, 40)}<span><b style="color:${TIERC[P.t]}">${TIERS[P.t]} ${DIV[P.d]}</b><small>${P.lp} LP · Level ${P.lvl}</small></span>`}</span>
+      <span class="lwr">${P.hid ? '<small class="mu2">–</small>' : `<span class="wl"><span class="win">${P.w}W</span><span class="bar2"><i style="width:${P.wr}%"></i></span><span class="loss">${g - P.w}L</span></span><small><b class="${P.wr >= 50 ? 'win' : 'loss'}">${P.wr}%</b> ranked win rate</small>`}</span>
+      <span class="lcs">${P.hid ? '<small class="mu2">–</small>' : `<b class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</b><small>${P.games} games · <span style="color:var(--tx)">${kda}</span> KDA</small>`}</span>
+      <span class="lms">${P.hid ? '' : `<b>${P.mast >= 1e6 ? (P.mast / 1e6).toFixed(1) + 'M' : Math.round(P.mast / 1000) + 'k'}</b><small>Points</small>`}</span>
+      <span class="lfm">${P.hid ? '' : `<span class="form">${P.form.map((x) => `<i class="${x ? 'w' : ''}"></i>`).join('')}</span><small>Last 10</small>`}</span>
+      <span class="chev">${ic('down')}</span></button>
+      <div class="mb"><div>${open ? `<div class="lx"><div><h3>Runes</h3>${runes(livePerks(P))}</div><div><h3>Spells</h3><div class="row" style="gap:6px">${P.spells.map(spell).join('')}</div></div>
+        <div><h3>${esc(cname(P.k))}</h3><dl class="lxd"><div><dt>KDA</dt><dd>${P.kda.map((x) => x.toFixed(1)).join(' / ')}</dd></div><div><dt>Games</dt><dd>${P.games}</dd></div><div><dt>Win rate</dt><dd class="${P.cwr >= 50 ? 'win' : 'loss'}">${P.cwr}%</dd></div></dl></div>
+        ${P.hid ? '' : `<div style="margin-left:auto;align-self:center"><button class="btn sm" data-a="openp" data-v="${esc(P.name)}">${ic('profile')}Profile</button></div>`}</div>` : ''}</div></div></div>`;
   };
-  return `<div class="lv"><div class="gtime"><i class="recdot"></i><span class="mu">Ranked Solo/Duo</span><b id="lt">${mmss(liveSec)}</b></div>
-  ${[['blue', 'Your team', LIVE.blue], ['red', 'Enemy team', LIVE.red]].map(([c, t, L]) => `<section class="${c}" aria-label="${t}"><div class="lh"><i></i><h2>${t}</h2><span class="mu" style="font-size:12px">${c === 'blue' ? 'Blue side' : 'Red side'}</span></div><div class="side in2">${L.map((p) => card(p)).join('')}</div></section>`).join('')}</div>`;
+  const team = (c, t, L, bans) => {
+    const Ps = L.map((p, i) => liveP(p, i + (c === 'red' ? 5 : 0))), known = Ps.filter((x) => !x.hid);
+    const avg = Math.round(known.reduce((s, x) => s + x.t * 400 + x.d * 100 + x.lp, 0) / known.length);
+    return `<section class="card lt ${c}" aria-label="${t}"><div class="lth"><i class="dotc"></i><h2>${t}</h2><span class="mu">${c === 'blue' ? 'Blue side' : 'Red side'} · Average ${absRank(avg).t}</span><span class="sp"></span><span class="mu" style="font-size:12px">Bans</span><span class="row" style="gap:4px">${bans.map((b) => ch(b, 26, 'ban')).join('')}</span></div>
+      <div class="lhd"><span></span><span></span><span></span><span>Player</span><span>Rank</span><span>Ranked</span><span>Champion</span><span>Mastery</span><span>Form</span><span></span></div>
+      <div class="in2">${Ps.map((P) => row(P, c)).join('')}</div></section>`;
+  };
+  return `<div class="lv"><div class="lvt"><span class="row" style="gap:10px"><i class="recdot"></i><b>Ranked Solo/Duo</b><span class="mu">Summoner's Rift</span></span><b class="num" id="lt" style="font:700 20px var(--title)">${mmss(liveSec)}</b></div>
+  ${team('blue', 'Your team', LIVE.blue, ['Zed', 'Yasuo', 'LeeSin', 'Draven', 'Pyke'])}${team('red', 'Enemy team', LIVE.red, ['Thresh', 'Akali', 'Viktor', 'Blitzcrank', 'Rengar'])}</div>`;
 }
 /* Spielablauf im Demo */
 function setGame(g) {
@@ -380,9 +417,10 @@ function champPage(k) {
 
 /* ================= Einstellungen ================= */
 function vSettings() {
-  return `<div class="st"><section class="card" aria-label="App"><h2>App</h2>${sw('autostart', 'Start with Windows')}${sw('tray', 'Keep running in the tray')}${sw('notify', 'Notify after a game')}${sw('update', 'Automatic updates')}
+  return `<div class="st"><div class="grid"><section class="card" aria-label="App"><h2>App</h2>${sw('autostart', 'Start with Windows')}${sw('tray', 'Keep running in the tray')}${sw('notify', 'Notify after a game')}${sw('update', 'Automatic updates')}
     <div class="opt"><div><b>Version 0.1.0</b><small id="upd">Up to date</small></div><button class="btn sm" data-a="check">Check now</button></div></section>
-  <div class="grid"><section class="card" aria-label="Game"><h2>Game</h2><div class="opt"><div><b>Riot Client</b><small>C:\\Riot Games\\Riot Client</small></div><button class="btn sm" data-a="toast" data-v="Riot Client found">Find again</button></div></section>
+  <section class="card" aria-label="Game"><h2>Game</h2><div class="opt"><div><b>Riot Client</b><small>C:\\Riot Games\\Riot Client</small></div><button class="btn sm" data-a="toast" data-v="Riot Client found">Find again</button></div></section></div>
+  <div class="grid"><section class="card" aria-label="Champion select"><h2>Champion select</h2>${autos()}</section>
   <section class="card" aria-label="Look"><h2>Look</h2>${sw('wall', 'Champion wallpaper')}${sw('motion', 'Reduce motion')}</section></div>
   <p class="legal">Tear isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></div>`;
 }
@@ -458,6 +496,7 @@ document.addEventListener('click', (e) => {
     case 'close': closeLayer(); break;
     case 'toast': toast(v); break;
     case 'palette': palette(); break;
+    case 'collapse': S.col = !S.col; localStorage.setItem('tear2col', S.col ? '1' : ''); tip.classList.remove('on'); side(); setTimeout(() => { segs(); if (S.view === 'accounts') chart(accOf(S.sel)); }, 420); break;
     case 'opt': S.opt[v] = !S.opt[v]; save(); if (v === 'wall' || v === 'motion' || v === 'autoPick' || v === 'autoBan') render(false); else t.setAttribute('aria-checked', S.opt[v]); break;
     case 'switcher': {
       popAt(`${ACC.map((x) => `<button class="mi" data-a="${x.id === S.active ? 'close' : x.expired ? 'relogin' : 'switch'}" data-v="${x.id}">${av(x.icon, 30)}<span>${esc(x.name)} <span class="mu2">#${x.tag}</span><small>${x.expired ? 'Login expired' : rankTxt(x)}</small></span>${x.id === S.active ? `<span class="chk">${ic('check')}</span>` : ''}</button>`).join('')}<hr><button class="mi" data-a="add">${ic('plus')}<span>Add account</span></button><button class="mi" data-a="nav" data-v="accounts">${ic('accounts')}<span>Manage accounts</span></button>`, t, 'above', 0).style.width = t.offsetWidth + 'px';
@@ -511,6 +550,7 @@ document.addEventListener('click', (e) => {
     case 'csort': S.csort = v; render(false); break;
     case 'pc': S.pc = v; render(false); break;
     case 'pclear': S.pq = 'all'; S.pc = 'all'; render(false); break;
+    case 'lopen': { S.lopen = S.lopen === v ? null : v; const r = t.closest('.lr'); $$('.lr.open').forEach((x) => x !== r && x.classList.remove('open')); if (S.lopen) { render(false); const r2 = $(`.lr[data-k="${v}"]`); r2.classList.remove('open'); r2.getBoundingClientRect(); r2.classList.add('open'); } else r.classList.remove('open'); break; }
     case 'mopen': { S.open = S.open === v ? null : v; const r = t.closest('.mr'); if (S.open) { $$('.mr.open').forEach((x) => { x.classList.remove('open'); }); $('.mb>div', r).innerHTML = matchDetail(MATCHES.find((m) => m.id === v)); requestAnimationFrame(() => { r.classList.add('open'); after(); }); } else r.classList.remove('open'); t.setAttribute('aria-expanded', !!S.open); break; }
     case 'more-m': { const ml = $('#ml'); for (let i = 0; i < 3; i++) ml.insertAdjacentHTML('beforeend', '<div class="skel" style="height:80px;border-radius:16px"></div>'); t.disabled = true; setTimeout(() => { S.shown += 4; render(false); }, 700); break; }
     // Suche
@@ -529,6 +569,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'sq') { S.search = e.target.value; sdrop(); } });
 document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); $('[data-a=collapse]').click(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.pal') ? closeLayer() : palette(); return; }
   if (e.key === 'Escape') { if (layer.innerHTML) { closeLayer(); return; } if (S.view === 'search' && S.search) { S.search = ''; render(false); } return; }
   if ($('.pal')) {
