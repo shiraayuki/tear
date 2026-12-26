@@ -3,6 +3,7 @@
   // Vorschläge und Runen aus den eigenen Spielen, Live-Spieler über Riots Spectator-Daten.
   // Counter und Winrates aller Spieler kommen vom eigenen Tear-Server, ohne ihn fehlen sie.
   import { onDestroy, tick, untrack } from 'svelte';
+  import { flip as flipAnim } from 'svelte/animate';
   import { S, DEV, PERSONAL, go } from '../lib/store.svelte';
   import Seg from '../lib/Seg.svelte';
   import AutoOpts from '../lib/AutoOpts.svelte';
@@ -250,16 +251,79 @@
   onDestroy(() => clearTimeout(lcT));
   const lcOf = (p: LivePart) => lc?.p.find((x) => x.champ.toLowerCase() === (champKey(p.champ) ?? '').toLowerCase()) ?? null;
   const LANES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const posOf = (p: LivePart, i: number) => { const x = lcOf(p)?.pos; return x && LANES.includes(x) ? x : ''; };
+  const pid = (p: LivePart) => p.puuid ?? `c${p.champ}`;
+
+  /* ---------- Rollen im Live-Spiel ----------
+     Riot liefert keine sicheren Rollen. Tear schätzt sie aus: Rolle im eigenen Draft, Position aus dem laufenden Spiel,
+     Smite, den letzten Spielen des Spielers und der Hauptrolle des Champions. Jede Rolle genau einmal (beste Verteilung).
+     Per Ziehen (oder Alt + Pfeil) lassen sich Karten tauschen, das gilt dann für dieses Spiel. */
+  let draftPos = $state<Record<number, string>>({});
+  $effect(() => { const c = cs; if (c) untrack(() => { for (const p of c.my) if (p.champ && p.pos) draftPos[p.champ] = p.pos.toUpperCase(); }); });
+  $effect(() => { if (kind === 'idle' || kind === 'closed') untrack(() => (draftPos = {})); });
+  let champRoles = $state<Record<number, Record<string, number>>>({});
+  $effect(() => {
+    if (!live) return;
+    for (const p of live.p) untrack(() => {
+      if (champRoles[p.champ]) return;
+      champRoles[p.champ] = {};
+      api.champStats(p.champ).then((v) => {
+        const n = (v.roles ?? []).reduce((a, r) => a + r[1], 0);
+        if (n) champRoles[p.champ] = Object.fromEntries(v.roles!.map((r) => [r[0].toUpperCase(), r[1] / n]));
+      }).catch(() => {});
+    });
+  });
+  function score(p: LivePart, r: string) {
+    let s = 0;
+    if (draftPos[p.champ] === r && p.team === meLive?.team) s += 6;
+    const lp = lcOf(p)?.pos;
+    if (lp && LANES.includes(lp)) s += lp === r ? 4 : 0;
+    if (p.spells.includes(11)) s += r === 'JUNGLE' ? 5 : -3;
+    const R = p.puuid ? st[p.puuid]?.roles : undefined;
+    const n = R ? Object.values(R).reduce((a, b) => a + b, 0) : 0;
+    if (R && n) s += 3 * ((R[r] ?? 0) / n);
+    s += 2 * (champRoles[p.champ]?.[r] ?? 0);
+    return s;
+  }
+  const PERMS: number[][] = (function perm(a: number[]): number[][] { return a.length < 2 ? [a] : a.flatMap((x, i) => perm([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])); })([0, 1, 2, 3, 4]);
+  /** Beste Verteilung: L[i] bekommt Rolle LANES[perm[i]] */
+  function guess(L: LivePart[]): LivePart[] {
+    const sc = L.map((p) => LANES.map((r) => score(p, r)));
+    let best = PERMS[0], bv = -Infinity;
+    for (const pm of PERMS) { const v = pm.reduce((a, r, i) => a + sc[i][r], 0); if (v > bv) { bv = v; best = pm; } }
+    const out: LivePart[] = [];
+    best.forEach((r, i) => (out[r] = L[i]));
+    return out;
+  }
+  let manual = $state<Record<string, string[]>>({});
+  $effect(() => { if (kind !== 'live') untrack(() => (manual = {})); });
+  const hasRoles = $derived(!!live && SR.has(live.queue));
+  /** Spieler eines Teams in Rollen-Reihenfolge Top, Jungle, Mid, Bot, Support */
+  function teamOf(t: number): LivePart[] {
+    const L = live ? live.p.filter((p) => p.team === t) : [];
+    if (!hasRoles || L.length !== 5) return L;
+    const m = manual[`${live!.id}:${t}`];
+    if (m && m.length === 5 && m.every((id) => L.some((p) => pid(p) === id))) return m.map((id) => L.find((p) => pid(p) === id)!);
+    return guess(L);
+  }
+  const blueL = $derived(teamOf(100));
+  const redL = $derived(teamOf(200));
+  const posOf = (p: LivePart) => { if (!hasRoles) return ''; const L = p.team === 100 ? blueL : redL; return L.length === 5 ? LANES[L.indexOf(p)] ?? '' : ''; };
+  function swap(t: number, a: string, b: string) {
+    if (a === b || !live) return;
+    const ids = (t === 100 ? blueL : redL).map(pid), i = ids.indexOf(a), j = ids.indexOf(b);
+    if (i < 0 || j < 0) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    manual[`${live.id}:${t}`] = ids;
+  }
+  let drag = $state<{ t: number; id: string } | null>(null), over = $state('');
   const meLive = $derived(live?.p.find((p) => p.puuid === S.me?.puuid) ?? null);
   const kills = (t: number) => (lc ? lc.p.filter((x) => x.team === t).reduce((s, x) => s + x.k, 0) : 0);
   const gameSec = $derived(lc ? Math.floor(lc.t) : live && live.start > 0 ? Math.max(0, Math.floor((now - live.start) / 1000)) : 0);
   /** Gegner auf deiner Rolle */
   const oppLive = $derived.by(() => {
     if (!live || !meLive) return null;
-    const mine = live.p.filter((p) => p.team === meLive.team), foe = live.p.filter((p) => p.team !== meLive.team);
-    const mp = posOf(meLive, mine.indexOf(meLive));
-    return mp ? foe.find((p, i) => posOf(p, i) === mp) ?? null : null;
+    const mp = posOf(meLive);
+    return mp ? live.p.find((p) => p.team !== meLive.team && posOf(p) === mp) ?? null : null;
   });
   function rolesOf(s: LiveStats | undefined) {
     if (!s?.roles || !s.games) return null;
@@ -280,27 +344,27 @@
   $effect(() => { const c = cs; if (!c) return; untrack(() => { if (tot.ph !== c.tphase || c.left > tot.t) tot = { ph: c.tphase, t: Math.max(1, c.left) }; }); });
 </script>
 
-{#snippet card(p: LivePart, i: number, blue: boolean)}
+{#snippet card(p: LivePart)}
   {@const x = p.puuid ? st[p.puuid] : undefined}
   {@const sr = x?.ranks.find((q) => q.q === 'solo')}
   {@const r = rank(sr)}
   {@const L = lcOf(p)}
   {@const you = p.puuid === S.me?.puuid}
   {@const nm = p.puuid ? p.name : 'Hidden player'}
-  {@const key = p.team + ':' + i}
+  {@const key = p.team + ':' + pid(p)}
   {@const fl = flip === key}
   {@const g = sr ? sr.w + sr.l : 0}
   {@const cg = x?.champ?.[0] ?? 0}
   {@const ckda = x?.kda && cg ? (x.kda[0] + x.kda[2]) / Math.max(1, x.kda[1]) : null}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class={['pc2', you && 'me', !p.puuid && 'hid', fl && 'fl']} role="button" tabindex="0" aria-pressed={fl} aria-label="{nm}, {champName(p.champ)}. Show runes"
-    onclick={(e) => { if (!(e.target as Element).closest('a')) flip = fl ? '' : key; }} onkeydown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip = fl ? '' : key; } }}>
+    onclick={(e) => { if (!(e.target as Element).closest('a')) flip = fl ? '' : key; }} onkeydown={(e) => { if (e.target !== e.currentTarget) return; if (e.altKey && hasRoles && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); const L = p.team === 100 ? blueL : redL, j = L.indexOf(p) + (e.key === 'ArrowLeft' ? -1 : 1); if (L[j]) { swap(p.team, pid(p), pid(L[j])); tick().then(() => (e.currentTarget as HTMLElement)?.focus()); } return; } if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip = fl ? '' : key; } }}>
     {#if you}<span class="youb">You</span>{/if}
     <div class="pin">
       <div class="pf" inert={fl}>
         <div class="part">{#if champKey(p.champ)}<img src="{DD}/cdn/img/champion/loading/{champKey(p.champ)}_0.jpg" alt="" draggable="false">{/if}</div>
         <div class="pt"><span class="lch">{@html ch(p.champ, 60)}{#if L}<span class="lv2">{L.lv}</span>{/if}</span><span class="lsp">{@html p.spells.map(spellIt).join('')}</span><span class="lrn"><span class="k">{@html runeImg(p.perks[0])}</span><span class="s">{@html runeImg(p.styles[1])}</span></span></div>
-        <div class="pn"><b>{nm}</b><small>{champName(p.champ)}{#if lane(posOf(p, i))}<span class="prl">&nbsp;· {@html role(lane(posOf(p, i)))}{lane(posOf(p, i))}</span>{/if}</small></div>
+        <div class="pn"><b>{nm}</b><small>{champName(p.champ)}{#if lane(posOf(p))}<span class="prl">&nbsp;· {@html role(lane(posOf(p)))}{lane(posOf(p))}</span>{/if}</small></div>
         {#if L}<div class="plv"><b>{L.k}/{L.d}/{L.a}</b><span>{L.cs} CS</span><span>Lv {L.lv}</span></div>{/if}
         {#if !p.puuid}
           <div class="pk">{@html crest(null, 38)}<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span></div>
@@ -411,15 +475,16 @@
   </div></div>
 {:else if kind === 'live'}
   {#if live}
-    {@const blue = live.p.filter((p) => p.team === 100)}
-    {@const red = live.p.filter((p) => p.team === 200)}
     {@const myT = meLive?.team ?? 100}
     {@const mL = meLive ? lcOf(meLive) : null}
     {@const oL = oppLive ? lcOf(oppLive) : null}
     {@const mins = Math.max(1, gameSec / 60)}
     <div class="page"><div class={['lv', !lc && 'nolc']}>
       <div class="lvt"><span class="row" style="gap:10px"><b>{queueName(live.queue)}</b></span><b class="num" style="font:700 20px var(--title)">{mmss(Math.floor(gameSec / 60), gameSec % 60)}</b></div>
-      <div class="lteam blue" role="group" aria-label="Blue team">{#each blue as p, i (i)}{@render card(p, i, true)}{/each}</div>
+      <div class="lteam blue" role="group" aria-label="Blue team">{#each blueL as p (pid(p))}<div class={['lsl', drag?.t === 100 && over === pid(p) && drag.id !== pid(p) && 'over', drag?.id === pid(p) && 'drg']} animate:flipAnim={{ duration: 320 }} draggable={hasRoles}
+        ondragstart={(e) => { drag = { t: 100, id: pid(p) }; e.dataTransfer?.setData('text/plain', pid(p)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
+        ondragover={(e) => { if (drag?.t === 100) { e.preventDefault(); over = pid(p); } }} ondragleave={() => { if (over === pid(p)) over = ''; }}
+        ondrop={(e) => { e.preventDefault(); if (drag?.t === 100) swap(100, drag.id, pid(p)); drag = null; over = ''; }} ondragend={() => { drag = null; over = ''; }}>{@render card(p)}</div>{/each}</div>
       {#if lc}
         <aside class="lpn a" aria-label="Score and your stats">
           <section class="card"><div class="lsk"><b class="bl">{kills(100)}</b><span>Kills</span><b class="rd">{kills(200)}</b></div>
@@ -438,7 +503,10 @@
           {/if}
         </aside>
       {/if}
-      <div class="lteam red" role="group" aria-label="Red team">{#each red as p, i (i)}{@render card(p, i, false)}{/each}</div>
+      <div class="lteam red" role="group" aria-label="Red team">{#each redL as p (pid(p))}<div class={['lsl', drag?.t === 200 && over === pid(p) && drag.id !== pid(p) && 'over', drag?.id === pid(p) && 'drg']} animate:flipAnim={{ duration: 320 }} draggable={hasRoles}
+        ondragstart={(e) => { drag = { t: 200, id: pid(p) }; e.dataTransfer?.setData('text/plain', pid(p)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
+        ondragover={(e) => { if (drag?.t === 200) { e.preventDefault(); over = pid(p); } }} ondragleave={() => { if (over === pid(p)) over = ''; }}
+        ondrop={(e) => { e.preventDefault(); if (drag?.t === 200) swap(200, drag.id, pid(p)); drag = null; over = ''; }} ondragend={() => { drag = null; over = ''; }}>{@render card(p)}</div>{/each}</div>
       {#if lc}
         <aside class="lpn b" aria-label="Against your lane opponent">
           {#if oppLive && mL && oL}

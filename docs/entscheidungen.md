@@ -61,3 +61,5 @@ Champion-Pool, Fazit nach dem Spiel, Suche als festes Feld in der Titelleiste, T
 - Rust und Tauri 2, Oberfläche TypeScript und Svelte. Automatische Updates.
 - Riot-Anfragen laufen über einen eigenen Server mit Zwischenspeicher, damit Profile sofort da sind und der Schlüssel nicht in der App steckt.
 - Copy settings hat „Auto copy“: ein Main-Account wird gewählt. Solange er eingeloggt ist, merkt sich Tear seine Einstellungen, und jeder andere Account bekommt sie bei jedem Login einmal (10 s nach dem Login, damit der Client fertig geladen hat).
+- Live: Karten jedes Teams von links nach rechts in der Reihenfolge Top, Jungle, Mid, Bot, Support. Riot liefert keine sicheren Rollen, Tear schätzt sie (Draft-Rolle im eigenen Team, Position aus dem Spiel, Smite, letzte Spiele des Spielers, Hauptrolle des Champions; jede Rolle genau einmal). Falsche Rollen per Ziehen (oder Alt + Pfeil) tauschen, gilt für das laufende Spiel. Der Lane-Vergleich folgt der Zuordnung.
+- Seitenleiste ohne Zahlen beim Draufzeigen (die Tasten 1 bis 5 gehen trotzdem).

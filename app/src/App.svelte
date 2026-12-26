@@ -198,7 +198,7 @@
     <div class="logo">{@html LOGO}<span>Tear</span></div>
     <nav class="nav" aria-label="Main navigation" bind:this={nav}><span class="pill" style="transform:translateY({Math.max(0, pillY)}px);opacity:{pillY < 0 ? 0 : 1}"></span>
       {#each NAV as [v, t], i (v)}
-        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{:else}<kbd aria-hidden="true">{i + 1}</kbd>{/if}</a>
+        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{/if}</a>
       {/each}
     </nav>
     <div class="side-foot">

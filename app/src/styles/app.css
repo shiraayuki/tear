@@ -164,3 +164,8 @@ dialog::backdrop{background:rgba(4,4,7,.72)}
 /* Titelleiste: Suche in der Mitte der Seite, Fensterknöpfe rechts */
 #top .sbtn{position:absolute;left:50%;transform:translateX(-50%);margin:0}
 #top>.sbtn+*{margin-left:auto}
+/* Live: Karten per Ziehen auf die richtige Rolle tauschen */
+.lsl{display:grid;min-width:0;min-height:0;border-radius:16px;transition:box-shadow .2s,opacity .2s}
+.lsl[draggable=true]{cursor:grab}
+.lsl.drg{opacity:.45}
+.lsl.over{box-shadow:0 0 0 2px var(--ac),0 0 24px -4px rgba(124,108,255,.7)}
