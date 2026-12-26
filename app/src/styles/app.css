@@ -49,11 +49,7 @@ ul,ol{list-style:none}
 .cnt>span,.cnt>button{display:inline-grid;border-radius:9px} .cnt>button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ac)}
 .sg .l span{overflow:hidden;text-overflow:ellipsis}
 .rn .it{width:28px;height:28px}
-.lv{height:calc(100vh - 100px)} .lv.nolc{grid-template-columns:minmax(0,1fr)}
-.lpn .ch2 .mu .ch,.lpn .ch2 h2 .ch{--s:22px!important}
-.pt .lrn .k img,.pt .lrn .s img{border-radius:50%;background:var(--s3)}
-.pbr img{border-radius:50%;background:var(--s3)} .pbr .sh img{padding:2px}
-.pb .btn{text-decoration:none}
+.lv{height:calc(100vh - 100px)}
 
 /* Profile und Search: alte Flächen im neuen Look */
 .lg .panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r3);box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 20px 40px -28px rgba(0,0,0,.8);background-image:radial-gradient(520px circle at var(--mx,50%) var(--my,-200px),rgba(124,108,255,.07),transparent 45%)}

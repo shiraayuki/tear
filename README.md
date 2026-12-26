@@ -14,7 +14,7 @@
 - **Rank and LP history**, recorded from the League client while you play.
 - **Copy settings** (keybinds, game, interface, sound) to your other accounts. **Auto copy** sends your main account's settings to the others on every switch.
 - **Game:** pick queue and roles and start matchmaking from Tear, accept the match there, see both teams in champion select with a team check, dodge with two clicks.
-- **Auto accept, Auto pick, Auto ban and Auto login.**
+- **Auto accept, Auto pick, Auto ban and Auto login.** Auto pick and Auto ban hover first, then lock in, on request only at the last second.
 - Tray, notifications with your LP change after a game, automatic updates.
 
 <table>
@@ -33,7 +33,7 @@
 
 ### Install
 
-Download `Tear_x.y.z_x64-setup.exe` from the [latest release](https://github.com/shiraayuki/tear/releases/latest) and run it. Windows 10 or 11, 64-bit. The installer is not code-signed, so Windows may warn on the first start: **More info**, then **Run anyway**. Tear updates itself after that.
+Download `Tear_x.y.z_x64-setup.exe` from the [latest release](https://github.com/shiraayuki/tear/releases/latest) and run it. Windows 10 or 11, 64-bit. The installer is not code-signed, so Windows may warn on the first start: **More info**, then **Run anyway**. Tear downloads updates in the background and shows **Update to x.y.z** in the title bar, one click installs it and restarts Tear.
 
 ---
 

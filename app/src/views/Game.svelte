@@ -8,10 +8,11 @@
   import Seg from '../lib/Seg.svelte';
   import AutoOpts from '../lib/AutoOpts.svelte';
   import { api, errText, type ChampStats, type Counter, type CsPlayer, type LiveClient, type LiveGame, type LivePart, type LiveStats, type Profile } from '../lib/api';
-  import { beaters, ch, champ, champName, champKey, crest, queueName, rank, runeImg, spellIt, tierColor, wr, DD, POS_OF, ROLE_OF } from '../lib/parts';
+  import { beaters, ch, champ, champName, champKey, crest, queueName, rank, runeImg, runeName, spellIt, tierColor, wr, DD, POS_OF, ROLE_OF } from '../lib/parts';
   import { ic, role } from '../lib/icons';
   import { mmss, pct, nf } from '../lib/fmt';
   import { meOf } from '../lib/stats';
+  import { importPage, pageFrom } from '../lib/runes';
   import { toast } from '../lib/ui';
 
   const ROLES = ['Top', 'Jungle', 'Mid', 'Bot', 'Support'];
@@ -161,30 +162,20 @@
   const myChamp = $derived(meCs?.champ || meCs?.intent || 0);
   // Ein angeklickter Vorschlag gilt nur, bis du im Client etwas anderes wählst oder er weg ist
   const sel = $derived((pick && !meCs?.champ && !taken.has(pick) ? pick : 0) || myChamp || sugs[0]?.id || 0);
-  $effect(() => { if (kind !== 'draft') { pick = 0; imported = 0; } });
+  $effect(() => { if (kind !== 'draft') pick = 0; });
   let lastMine = 0;
   $effect(() => { const c = myChamp; untrack(() => { if (c !== lastMine) { lastMine = c; pick = 0; } }); });
 
-  /** Runen aus dem letzten eigenen Spiel mit dem Champion, sonst die häufigste Seite aller Spieler */
   let selStats = $state<ChampStats | null>(null);
   $effect(() => {
     const c = sel, R = myPos;
     if (kind !== 'draft' || !c) return;
     api.champStats(c, POS_OF[R]).then((v) => { if (sel === c) selStats = v; }).catch(() => (selStats = null));
   });
-  const page = $derived.by(() => {
-    if (mine && sel) for (const m of mine.matches) { const me = meOf(m, mine.puuid); if (me.champ === sel && me.perks.length >= 6) return { ...me, all: false }; }
-    const r = selStats?.runes?.[0], sp = selStats?.spells?.[0];
-    if (r && sel) return { styles: r.styles, perks: r.perks, shards: r.shards, spells: sp ? [sp[0], sp[1]] : [], all: true };
-    return null;
-  });
-  let imported = $state(0);
+  const page = $derived(pageFrom(mine, selStats, sel));
   async function importRunes() {
     if (!page) return;
-    try {
-      await api.importRunes(champName(sel), page.styles, [...page.perks.slice(0, 6), ...page.shards.slice(0, 3)]);
-      imported = sel;
-    } catch (e) { toast(errText(e)); }
+    try { await importPage(page, sel); } catch (e) { toast(errText(e)); }
   }
 
   /** Schaden und Frontlinie aus den Champion-Daten von Data Dragon */
@@ -203,7 +194,8 @@
   let live = $state<LiveGame | null>(null);
   let liveErr = $state('');
   let st = $state<Record<string, LiveStats>>({});
-  let flip = $state('');
+  /** Umgedrehte Karten, beliebig viele gleichzeitig */
+  let flip = $state<Record<string, boolean>>({});
   let liveT: ReturnType<typeof setTimeout>;
   /** Seit wann Riot kein laufendes Spiel meldet. Nach 2 Minuten: wahrscheinlich Streamer-Modus */
   let noLiveSince = 0;
@@ -231,21 +223,22 @@
       }
     } catch (e) { liveErr = errText(e); liveT = setTimeout(loadLive, 30_000); }
   }
-  $effect(() => { if (kind === 'live' && S.caps.riot) untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; flip = ''; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
+  $effect(() => { if (kind === 'live' && S.caps.riot) untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; flip = {}; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
   onDestroy(() => clearTimeout(liveT));
   const sides = $derived.by(() => {
     if (!live) return [];
     const myTeam = live.p.find((p) => p.puuid === S.me?.puuid)?.team ?? 100;
     return [100, 200].map((t) => ({ t, mine: t === myTeam, L: live!.p.filter((p) => p.team === t) }));
   });
-  /* Werte aus dem laufenden Spiel auf diesem PC, alle 3 Sekunden */
-  let lc = $state<LiveClient | null>(null);
+  /* Rollen, Spielzeit und eigene Runen aus dem laufenden Spiel auf diesem PC. Einmal reicht, davor alle 3 Sekunden versuchen */
+  let lc = $state<(LiveClient & { at: number }) | null>(null);
   let lcT: ReturnType<typeof setTimeout>;
   async function pollLc() {
     clearTimeout(lcT);
-    if (kind !== 'live') { lc = null; return; }
-    lc = await api.liveClient().catch(() => null);
-    lcT = setTimeout(pollLc, 3000);
+    const x = await api.liveClient().catch(() => null);
+    if (kind !== 'live') return;
+    if (x?.p.length) lc = { ...x, at: Date.now() };
+    if (!x?.p.length || x.t < 1) lcT = setTimeout(pollLc, 3000);
   }
   $effect(() => { if (kind === 'live' && S.caps.riot) untrack(pollLc); else { clearTimeout(lcT); lc = null; } });
   onDestroy(() => clearTimeout(lcT));
@@ -317,20 +310,24 @@
   }
   let drag = $state<{ t: number; id: string } | null>(null), over = $state('');
   const meLive = $derived(live?.p.find((p) => p.puuid === S.me?.puuid) ?? null);
-  const kills = (t: number) => (lc ? lc.p.filter((x) => x.team === t).reduce((s, x) => s + x.k, 0) : 0);
-  const gameSec = $derived(lc ? Math.floor(lc.t) : live && live.start > 0 ? Math.max(0, Math.floor((now - live.start) / 1000)) : 0);
-  /** Gegner auf deiner Rolle */
-  const oppLive = $derived.by(() => {
-    if (!live || !meLive) return null;
-    const mp = posOf(meLive);
-    return mp ? live.p.find((p) => p.team !== meLive.team && posOf(p) === mp) ?? null : null;
-  });
+  const gameSec = $derived(lc ? Math.max(0, Math.floor(lc.t + (now - lc.at) / 1000)) : live && live.start > 0 ? Math.max(0, Math.floor((now - live.start) / 1000)) : 0);
+  /** Volle Runenseite: Riot nennt im laufenden Spiel nur den Keystone. Deine kommt aus dem Spiel selbst,
+      die der anderen aus ihrem letzten Spiel mit dem Champion, wenn der Keystone derselbe ist. */
+  function runesOf(p: LivePart, x: LiveStats | undefined) {
+    if (p.perks.length >= 6) return { perks: p.perks.slice(0, 6), shards: p.perks.slice(6, 9), last: false };
+    if (p.puuid === S.me?.puuid && (lc?.perks.length ?? 0) >= 6) return { perks: lc!.perks, shards: lc!.shards, last: false };
+    const g = x?.page;
+    return g && g.perks.length >= 6 && g.perks[0] === p.perks[0] && g.styles[1] === p.styles[1] ? { perks: g.perks, shards: g.shards, last: true } : null;
+  }
+  /** Serie aus den letzten Spielen, neuestes zuerst */
+  const streak = (f: boolean[]) => { const i = f.findIndex((w) => w !== f[0]); return { n: i < 0 ? f.length : i, w: f[0] }; };
+  const ratio = (k: number[]) => nf((k[0] + k[2]) / Math.max(1, k[1]), 1);
   function rolesOf(s: LiveStats | undefined) {
     if (!s?.roles || !s.games) return null;
     const n = Object.values(s.roles).reduce((a, b) => a + b, 0) || 1;
     return ROLES.map((r) => { const k = Object.keys(ROLE_OF).find((x) => ROLE_OF[x] === r)!; return [r, Math.round(((s.roles![k] ?? 0) / n) * 100)] as [string, number]; });
   }
-  const mainRole = (R: [string, number][]) => R.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  const mainRole = (R: [string, number][]) => R.reduce((a, b) => (b[1] > a[1] ? b : a));
 
   const start = () => { api.clientStart(); S.game = { phase: 'Starting' }; };
 
@@ -348,44 +345,51 @@
   {@const x = p.puuid ? st[p.puuid] : undefined}
   {@const sr = x?.ranks.find((q) => q.q === 'solo')}
   {@const r = rank(sr)}
-  {@const L = lcOf(p)}
   {@const you = p.puuid === S.me?.puuid}
-  {@const nm = p.puuid ? p.name : 'Hidden player'}
+  {@const nm = p.puuid ? p.name : 'Hidden'}
   {@const key = p.team + ':' + pid(p)}
-  {@const fl = flip === key}
+  {@const fl = !!flip[key]}
   {@const g = sr ? sr.w + sr.l : 0}
   {@const cg = x?.champ?.[0] ?? 0}
-  {@const ckda = x?.kda && cg ? (x.kda[0] + x.kda[2]) / Math.max(1, x.kda[1]) : null}
+  {@const f = x?.form ?? []}
+  {@const sk = f.length ? streak(f) : null}
+  {@const R = rolesOf(x)}
+  {@const mr = R ? mainRole(R) : null}
+  {@const pg = runesOf(p, x)}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class={['pc2', you && 'me', !p.puuid && 'hid', fl && 'fl']} role="button" tabindex="0" aria-pressed={fl} aria-label="{nm}, {champName(p.champ)}. Show runes"
-    onclick={(e) => { if (!(e.target as Element).closest('a')) flip = fl ? '' : key; }} onkeydown={(e) => { if (e.target !== e.currentTarget) return; if (e.altKey && hasRoles && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); const L = p.team === 100 ? blueL : redL, j = L.indexOf(p) + (e.key === 'ArrowLeft' ? -1 : 1); if (L[j]) { swap(p.team, pid(p), pid(L[j])); tick().then(() => (e.currentTarget as HTMLElement)?.focus()); } return; } if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip = fl ? '' : key; } }}>
+    onclick={(e) => { if (!(e.target as Element).closest('a')) flip[key] = !fl; }} onkeydown={(e) => { if (e.target !== e.currentTarget) return; if (e.altKey && hasRoles && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); const L = p.team === 100 ? blueL : redL, j = L.indexOf(p) + (e.key === 'ArrowLeft' ? -1 : 1); if (L[j]) { swap(p.team, pid(p), pid(L[j])); tick().then(() => (e.currentTarget as HTMLElement)?.focus()); } return; } if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip[key] = !fl; } }}>
     {#if you}<span class="youb">You</span>{/if}
     <div class="pin">
       <div class="pf" inert={fl}>
         <div class="part">{#if champKey(p.champ)}<img src="{DD}/cdn/img/champion/loading/{champKey(p.champ)}_0.jpg" alt="" draggable="false">{/if}</div>
-        <div class="pt"><span class="lch">{@html ch(p.champ, 60)}{#if L}<span class="lv2">{L.lv}</span>{/if}</span><span class="lsp">{@html p.spells.map(spellIt).join('')}</span><span class="lrn"><span class="k">{@html runeImg(p.perks[0])}</span><span class="s">{@html runeImg(p.styles[1])}</span></span></div>
-        <div class="pn"><b>{nm}</b><small>{champName(p.champ)}{#if lane(posOf(p))}<span class="prl">&nbsp;· {@html role(lane(posOf(p)))}{lane(posOf(p))}</span>{/if}</small></div>
-        {#if L}<div class="plv"><b>{L.k}/{L.d}/{L.a}</b><span>{L.cs} CS</span><span>Lv {L.lv}</span></div>{/if}
-        {#if !p.puuid}
-          <div class="pk">{@html crest(null, 38)}<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span></div>
-          <div class="ps" style="visibility:hidden" aria-hidden="true"><div class="wl"><span>0W</span><span class="bar2"></span><span>0L</span></div><small>0%</small></div>
-          <div class="ps" style="visibility:hidden" aria-hidden="true"><div class="pcs"><b>0%</b><small>0</small></div><small>0</small></div>
-          <span class="form" style="visibility:hidden" aria-hidden="true"><i></i></span>
-        {:else}
-          <div class="pk">{@html crest(sr, 38)}<span><b style="color:{tierColor(sr)}">{r.t}</b><small>{r.none ? 'No ranked games' : `${r.lp} LP`}</small></span></div>
-          {#if g}<div class="ps"><div class="wl"><span class="win">{sr!.w}W</span><span class="bar2"><i style="width:{pct(sr!.w, g)}%"></i></span><span class="loss">{sr!.l}L</span></div><small><b class={pct(sr!.w, g) >= 50 ? 'win' : 'loss'}>{pct(sr!.w, g)}%</b> ranked</small></div>{/if}
-          {#if x?.champ}<div class="ps"><div class="pcs">{#if cg}<b class={pct(x.champ[1], cg) >= 50 ? 'win' : 'loss'}>{pct(x.champ[1], cg)}%</b><small>{cg} of {x.games} games</small>{:else}<b>First game</b><small>on {champName(p.champ)}</small>{/if}</div>{#if ckda != null}<small><b style="color:var(--tx)">{nf(ckda, 2)}</b> KDA on {champName(p.champ)}</small>{/if}</div>{/if}
-          {#if x?.form?.length}<span class="form" role="img" aria-label="Last {x.form.length} games: {x.form.filter(Boolean).length} wins">{#each [...x.form].reverse() as w, j (j)}<i class={w ? 'w' : ''}></i>{/each}</span>{/if}
-        {/if}
+        <div class="pi">
+          <div class="pn"><div>{#if p.puuid}<a class="nm1" href="#profile/{S.me?.platform}/{p.puuid}" draggable="false">{nm}</a>{:else}<span class="nm1">{nm}</span>{/if}<small>{champName(p.champ)}{#if lane(posOf(p))}<span class="prl">&nbsp;· {@html role(lane(posOf(p)))}{lane(posOf(p))}</span>{/if}</small></div>
+            <span class="psr">{@html p.spells.map(spellIt).join('')}{@html runeImg(p.perks[0])}{@html runeImg(p.styles[1])}</span></div>
+          {#if !p.puuid}
+            <div class="pk">{@html crest(null, 34)}<span><b class="mu">Unknown</b><small>Hidden by Riot</small></span></div>
+          {:else}
+            <div class="pk">{@html crest(sr, 34)}<span><b style="color:{tierColor(sr)}">{r.t}</b><small>{r.none ? 'No ranked games' : `${r.lp} LP`}</small></span>{#if g}<span><b class={pct(sr!.w, g) >= 50 ? 'win' : 'loss'}>{pct(sr!.w, g)}%</b><small>{sr!.w}W {sr!.l}L</small></span>{/if}</div>
+            <dl class="pl">
+              <div><dt>{champName(p.champ)}</dt><dd>{#if cg}<b class={pct(x!.champ![1], cg) >= 50 ? 'win' : 'loss'}>{pct(x!.champ![1], cg)}%</b>{#if x!.kda}{ratio(x!.kda)} KDA{/if}<span class="x">{cg} {cg === 1 ? 'game' : 'games'}</span>{:else}<span>{x?.champ ? 'No recent games' : '–'}</span>{/if}</dd></div>
+              <div><dt>Last {f.length || 10}</dt><dd>{#if f.length}<b class={pct(f.filter(Boolean).length, f.length) >= 50 ? 'win' : 'loss'}>{pct(f.filter(Boolean).length, f.length)}%</b>{#if x!.all}{ratio(x!.all)} KDA{/if}{#if sk && sk.n > 1}<span class="x">{sk.n} {sk.w ? 'wins' : 'losses'} in a row</span>{/if}{:else}<span>–</span>{/if}</dd></div>
+              <div><dt>Main role</dt><dd>{#if mr && mr[1]}{mr[0]}<span>{mr[1]}%</span>{:else}<span>–</span>{/if}</dd></div>
+            </dl>
+            <span class="form" role="img" aria-label={f.length ? `Last ${f.length} games: ${f.filter(Boolean).length} wins` : undefined}>{#each [...f].reverse() as w, j (j)}<i class={w ? 'w' : ''}></i>{/each}</span>
+          {/if}
+        </div>
       </div>
       <div class="pb" inert={!fl}>
-        <div class="pbh">{champName(p.champ)}<span class="row" style="gap:4px">{@html p.spells.map(spellIt).join('')}</span></div>
-        <div class="pbr"><span class="key">{@html runeImg(p.perks[0])}</span><span class="rg">{@html p.perks.slice(1, 4).map(runeImg).join('')}</span></div>
-        <div class="pbr sm"><span class="rg">{@html p.perks.slice(4, 6).map(runeImg).join('')}</span><i class="dv"></i><span class="rg sh">{@html p.perks.slice(6, 9).map(runeImg).join('')}</span></div>
+        <div class="pbh">{champName(p.champ)}</div>
+        <ul class="rnb">
+          {#each pg ? pg.perks : [p.perks[0], p.styles[1]] as id, n (n)}<li class={[!n && 'ks', n === (pg ? 4 : 1) && 'sep']}>{@html runeImg(id)}<span>{runeName(id)}</span></li>{/each}
+          {#each pg?.shards ?? [] as id, n (n)}<li class={['shd', !n && 'sep']}>{@html runeImg(id)}<span>{runeName(id)}</span></li>{/each}
+        </ul>
+        {#if pg?.last}<small>Runes from the last {champName(p.champ)} game</small>{/if}
         {#if p.puuid && x?.champ && cg}
           <dl class="lxd"><div><dt>KDA</dt><dd>{x.kda ? x.kda.map((v) => nf(v / cg, 1)).join('/') : '–'}</dd></div><div><dt>Games</dt><dd>{cg}</dd></div><div><dt>Win rate</dt><dd class={pct(x.champ[1], cg) >= 50 ? 'win' : 'loss'}>{pct(x.champ[1], cg)}%</dd></div></dl>
         {/if}
-        {#if p.puuid}<a class="btn sm" href="#profile/{S.me?.platform}/{p.puuid}">{@html ic('profile')}Profile</a>{:else}<p class="mu" style="font-size:12.5px">Hidden by Riot</p>{/if}
+        {#if !p.puuid}<small>Hidden by Riot</small>{/if}
       </div>
     </div>
   </div>
@@ -458,7 +462,7 @@
         {:else}<p class="mu">No suggestions{myPos ? ' for ' + myPos : ''} yet</p>{/if}
       </section>
       <section class="card" aria-label="Runes"><div class="ch2"><h2>Runes{sel ? ' · ' + champName(sel) : ''}</h2>
-          {#if page}{#if imported === sel}<span class="tag w" role="status">{@html ic('check')}Imported</span>{:else}<button class="btn sm" onclick={importRunes}>{@html ic('down')}Import</button>{/if}{/if}</div>
+          {#if page}{#if S.runesFor === sel}<span class="tag w" role="status">{@html ic('check')}Imported</span>{:else}<button class="btn sm" onclick={importRunes}>{@html ic('down')}Import</button>{/if}{/if}</div>
         {#if page}
           <div class="rn"><span class="key">{@html runeImg(page.perks[0])}</span><span class="rg">{@html page.perks.slice(1, 4).map(runeImg).join('')}</span><i class="dv"></i><span class="rg">{@html page.perks.slice(4, 6).map(runeImg).join('')}</span><i class="dv"></i><span class="rg sh">{@html page.shards.map(runeImg).join('')}</span>{#if page.spells.length}<i class="dv"></i><span class="rg">{@html page.spells.map(spellIt).join('')}</span>{/if}</div>
         {:else}<p class="mu">No games with {sel ? champName(sel) : 'this champion'} yet</p>{/if}
@@ -479,58 +483,16 @@
   {#if !S.caps.riot}
     <div class="page"><div class="stage"><div class="qv"><h2>In game</h2></div></div></div>
   {:else if live}
-    {@const myT = meLive?.team ?? 100}
-    {@const mL = meLive ? lcOf(meLive) : null}
-    {@const oL = oppLive ? lcOf(oppLive) : null}
-    {@const mins = Math.max(1, gameSec / 60)}
-    <div class="page"><div class={['lv', !lc && 'nolc']}>
+    <div class="page"><div class="lv">
       <div class="lvt"><span class="row" style="gap:10px"><b>{queueName(live.queue)}</b></span><b class="num" style="font:700 20px var(--title)">{mmss(Math.floor(gameSec / 60), gameSec % 60)}</b></div>
       <div class="lteam blue" role="group" aria-label="Blue team">{#each blueL as p (pid(p))}<div class={['lsl', drag?.t === 100 && over === pid(p) && drag.id !== pid(p) && 'over', drag?.id === pid(p) && 'drg']} animate:flipAnim={{ duration: 320 }} draggable={hasRoles}
         ondragstart={(e) => { drag = { t: 100, id: pid(p) }; e.dataTransfer?.setData('text/plain', pid(p)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
         ondragover={(e) => { if (drag?.t === 100) { e.preventDefault(); over = pid(p); } }} ondragleave={() => { if (over === pid(p)) over = ''; }}
         ondrop={(e) => { e.preventDefault(); if (drag?.t === 100) swap(100, drag.id, pid(p)); drag = null; over = ''; }} ondragend={() => { drag = null; over = ''; }}>{@render card(p)}</div>{/each}</div>
-      {#if lc}
-        <aside class="lpn a" aria-label="Score and your stats">
-          <section class="card"><div class="lsk"><b class="bl">{kills(100)}</b><span>Kills</span><b class="rd">{kills(200)}</b></div>
-            <div class="lob">{#each [['Towers', 0], ['Dragons', 1], ['Grubs', 2]] as [t, k] (t)}<span><b class="bl">{lc.obj[0][+k]}</b><small>{t}</small><b class="rd">{lc.obj[1][+k]}</b></span>{/each}</div></section>
-          {#if meLive && mL}
-            {@const tk = Math.max(1, kills(myT))}
-            <section class="card"><div class="ch2"><h2>You</h2><span class="mu">{@html ch(meLive.champ, 22)}Level {mL.lv}</span></div>
-              <div class="lsg">
-                <div class="lst"><small>KDA</small><b>{mL.k}/{mL.d}/{mL.a}</b><small>{nf((mL.k + mL.a) / Math.max(1, mL.d), 1)} ratio</small></div>
-                <div class="lst"><small>CS/min</small><b>{nf(mL.cs / mins, 1)}</b><small>{mL.cs} CS</small></div>
-                <div class="lst"><small>Kill part.</small><b>{pct(mL.k + mL.a, tk)}%</b><small>&nbsp;</small></div>
-                <div class="lst"><small>Gold</small><b>{nf(lc.gold / 1000, 1)}k</b><small>&nbsp;</small></div>
-                <div class="lst"><small>Vision</small><b>{Math.round(mL.ward)}</b><small>&nbsp;</small></div>
-                <div class="lst"><small>Level</small><b>{mL.lv}</b><small>&nbsp;</small></div>
-              </div></section>
-          {/if}
-        </aside>
-      {/if}
       <div class="lteam red" role="group" aria-label="Red team">{#each redL as p (pid(p))}<div class={['lsl', drag?.t === 200 && over === pid(p) && drag.id !== pid(p) && 'over', drag?.id === pid(p) && 'drg']} animate:flipAnim={{ duration: 320 }} draggable={hasRoles}
         ondragstart={(e) => { drag = { t: 200, id: pid(p) }; e.dataTransfer?.setData('text/plain', pid(p)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
         ondragover={(e) => { if (drag?.t === 200) { e.preventDefault(); over = pid(p); } }} ondragleave={() => { if (over === pid(p)) over = ''; }}
         ondrop={(e) => { e.preventDefault(); if (drag?.t === 200) swap(200, drag.id, pid(p)); drag = null; over = ''; }} ondragend={() => { drag = null; over = ''; }}>{@render card(p)}</div>{/each}</div>
-      {#if lc}
-        <aside class="lpn b" aria-label="Against your lane opponent">
-          {#if oppLive && mL && oL}
-            {@const rows = [['CS/min', mL.cs / mins, oL.cs / mins, 1], ['Kills', mL.k, oL.k, 0], ['Deaths', mL.d, oL.d, 0], ['Assists', mL.a, oL.a, 0], ['Level', mL.lv, oL.lv, 0], ['Vision', mL.ward, oL.ward, 0]] as [string, number, number, number][]}
-            <section class="card"><div class="ch2"><h2>vs {@html ch(oppLive.champ, 22)} {champName(oppLive.champ)}</h2></div>
-              {#each rows as [t, a, b, d] (t)}
-                {@const sum = a + b || 1}
-                <div class="vsr"><span class={(t === 'Deaths' ? a <= b : a >= b) ? 'win' : 'mu'}>{nf(a, d)}</span><div><small>{t}</small><div class="vsb"><i style="width:{(a / sum) * 100}%"></i><i style="width:{(b / sum) * 100}%"></i></div></div><span>{nf(b, d)}</span></div>
-              {/each}
-            </section>
-          {:else}
-            <section class="card"><div class="ch2"><h2>Teams</h2></div>
-              {#each [['Kills', kills(100), kills(200)], ['CS', lc.p.filter((x) => x.team === 100).reduce((s, x) => s + x.cs, 0), lc.p.filter((x) => x.team === 200).reduce((s, x) => s + x.cs, 0)]] as [t, a, b] (t)}
-                {@const sum = +a + +b || 1}
-                <div class="vsr"><span>{a}</span><div><small>{t}</small><div class="vsb"><i style="width:{(+a / sum) * 100}%"></i><i style="width:{(+b / sum) * 100}%"></i></div></div><span>{b}</span></div>
-              {/each}
-            </section>
-          {/if}
-        </aside>
-      {/if}
     </div></div>
   {:else}
     <div class="page"><div class="stage"><div class="qv">{#if !noLive}<span class="spin" style="width:28px;height:28px"></span>{/if}<h2>In game</h2><span class="mu">{liveErr ? `${liveErr}. Trying again soon.` : noLive ? 'Riot shares no data for this game. This happens in streamer mode.' : 'Waiting for the game data from Riot.'}</span></div></div></div>

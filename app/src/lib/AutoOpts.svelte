@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Auto accept, Auto pick und Auto ban: nur in eigenen Builds (PERSONAL), siehe docs/riot.md
+  // Auto accept, Auto pick, Auto ban und Auto runes: nur in eigenen Builds (PERSONAL), siehe docs/riot.md
   import { S } from './store.svelte';
   import { ch, champName } from './parts';
   import { ic } from './icons';
   import ChampPick from './ChampPick.svelte';
 
-  type K = 'accept' | 'autoPick' | 'autoBan';
+  type K = 'accept' | 'autoPick' | 'autoBan' | 'last' | 'runes';
   const flip = (k: K) => (S.opt[k] = !S.opt[k]);
   let open = $state<{ L: 'picks' | 'bans'; i: number; x: number; y: number; top: number; btn: HTMLElement } | null>(null);
 
@@ -45,6 +45,8 @@
     <button class="sw" role="switch" aria-checked={S.opt[o.k]} aria-labelledby="o-{o.k}" onclick={() => flip(o.k)}></button>
   </div>
 {/each}
+<div class={['opt', !S.opt.autoPick && !S.opt.autoBan && 'off']}><div><b id="o-last">Lock in at the last second</b></div><button class="sw" role="switch" aria-checked={S.opt.last} aria-labelledby="o-last" onclick={() => flip('last')}></button></div>
+{#if S.caps.riot || S.caps.server}<div class="opt"><div><b id="o-runes">Auto runes</b></div><button class="sw" role="switch" aria-checked={S.opt.runes} aria-labelledby="o-runes" onclick={() => flip('runes')}></button></div>{/if}
 
 {#if open}
   <ChampPick x={open.x} y={open.y} top={open.top} cur={S.opt[open.L][open.i] ?? 0} label="{open.L === 'picks' ? 'Auto pick' : 'Auto ban'} {open.i + 1}" onpick={pick} onclose={() => { const b = open?.btn; open = null; b?.focus(); }} />

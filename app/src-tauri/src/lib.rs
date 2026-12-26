@@ -1,6 +1,7 @@
 mod accounts;
 mod db;
 mod ddragon;
+mod draft;
 mod game;
 mod lcu;
 mod riotclient;
@@ -277,8 +278,8 @@ async fn cs_dodge(app: State<'_, App>) -> R<bool> {
 }
 
 #[tauri::command]
-async fn cs_auto(app: State<'_, App>, picks: Vec<i64>, bans: Vec<i64>) -> R<Value> {
-    Ok(lc(&app)?.cs_auto(&picks, &bans).await)
+async fn cs_auto(app: State<'_, App>, picks: Vec<i64>, bans: Vec<i64>, last: bool) -> R<Value> {
+    Ok(lc(&app)?.cs_auto(&picks, &bans, last).await)
 }
 
 #[tauri::command]

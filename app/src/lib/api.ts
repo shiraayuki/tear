@@ -38,10 +38,11 @@ export type ChampSelect = { me: number; left: number; at: number; tphase: string
 export type GameState = { phase: string; queue?: number; qname?: string; inq?: number; est?: number; rc?: string; rct?: number; cs?: ChampSelect };
 export type LivePart = { puuid: string | null; name: string; tag: string; team: number; champ: number; spells: number[]; icon: number; perks: number[]; styles: number[] };
 export type LiveGame = { id: number; queue: number; start: number; p: LivePart[] };
-export type LiveStats = { ranks: Rank[]; mastery: [number, number]; roles?: Record<string, number>; games?: number; champ?: [number, number]; kda?: [number, number, number]; form?: boolean[] };
-/** Laufendes Spiel auf diesem PC (Riots Live Client Data API): je Spieler K/D/A, CS, Level, Vision */
-export type LiveClientP = { name: string; tag?: string; champ: string; team: number; lv: number; pos?: string; k: number; d: number; a: number; cs: number; ward: number };
-export type LiveClient = { t: number; me: string; gold: number; p: LiveClientP[]; obj: [number[], number[]] };
+export type LiveStats = { ranks: Rank[]; mastery: [number, number]; roles?: Record<string, number>; games?: number; champ?: [number, number]; kda?: [number, number, number]; form?: boolean[];
+  /** K, D, A aller letzten Spiele zusammen, Runen aus dem letzten Spiel mit dem Champion */
+  all?: [number, number, number]; page?: { perks: number[]; styles: number[]; shards: number[] } | null };
+/** Laufendes Spiel auf diesem PC (Riots Live Client Data API): Spielzeit, Rollen und die eigene Runenseite */
+export type LiveClient = { t: number; p: { champ: string; pos?: string }[]; perks: number[]; shards: number[] };
 /** Werte aller Spieler vom eigenen Server. vs: [Gegner, Spiele, Siege des Champions] */
 export type RunePage = { styles: number[]; perks: number[]; shards: number[]; g: number; w: number };
 export type ChampStats = {
@@ -83,7 +84,7 @@ export const api = {
   queueStart: (queue: number, pos: string[]) => invoke('queue_start', { queue, pos }),
   queueStop: () => invoke<boolean>('queue_stop'),
   dodge: () => invoke<boolean>('cs_dodge'),
-  csAuto: (picks: number[], bans: number[]) => invoke<{ kind: string; champ: number } | null>('cs_auto', { picks, bans }),
+  csAuto: (picks: number[], bans: number[], last: boolean) => invoke<{ kind: string; champ: number } | null>('cs_auto', { picks, bans, last }),
   importRunes: (name: string, styles: number[], perks: number[]) => invoke('import_runes', { name, styles, perks }),
   copySettings: (targets: string[], what: string[]) => invoke('copy_settings', { targets, what }),
   copyCancel: (targets: string[]) => invoke('copy_cancel', { targets }),

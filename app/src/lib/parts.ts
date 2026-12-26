@@ -96,7 +96,7 @@ export function spellIt(id: number) {
   const x = S.dd?.spells[String(id)];
   return `<span class="it">${x ? `<img src="${DD}/cdn/${ver()}/img/spell/${x[0]}.png" alt="${esc(x[1])}" data-tip="${esc(x[1])}" draggable="false">` : ''}</span>`;
 }
-export const runeName = (id: number) => S.dd?.runes[String(id)]?.[0] ?? '';
+export const runeName = (id: number) => S.dd?.runes[String(id)]?.[0] ?? SHARD[id]?.[1] ?? '';
 export function tree(id: number, s: number) {
   const x = S.dd?.runes[String(id)];
   return x ? img2(`${DD}/cdn/img/${x[1]}`, x[0], s, 'tree') : `<span class="i2 tree" style="--s:${s}px"></span>`;

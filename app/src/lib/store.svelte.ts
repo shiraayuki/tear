@@ -21,6 +21,7 @@ export const S = $state({
     wall: saved.wall ?? true, motion: saved.motion ?? matchMedia('(prefers-reduced-motion: reduce)').matches, tray: saved.tray ?? true, notify: saved.notify ?? true,
     update: saved.update ?? true, accept: saved.accept ?? false, login: saved.login ?? false,
     autoPick: saved.autoPick ?? false, autoBan: saved.autoBan ?? false, picks: saved.picks ?? [0, 0, 0], bans: saved.bans ?? [0, 0, 0],
+    last: saved.last ?? false, runes: saved.runes ?? false,
     queue: saved.queue ?? 420, pos: saved.pos ?? ['MIDDLE', 'JUNGLE'],
   } as Opt,
   /** Eigene Accounts in der gespeicherten Reihenfolge */
@@ -29,11 +30,15 @@ export const S = $state({
   look: '' as string,
   /** Zustand des League-Clients */
   game: { phase: 'Closed' } as GameState,
+  /** Champion, für den in diesem Draft schon Runen importiert wurden */
+  runesFor: 0,
   /** Wechsel läuft: Schritt 0–2 */
   switching: null as null | { to: string; step: number },
   /** Champion für den Hintergrund (Data-Dragon-ID) */
   wall: null as string | null,
   palette: false,
+  /** Geladenes Update, wartet auf den Neustart */
+  update: '',
   /** Riot-Daten (Schlüssel) und eigener Server vorhanden? Ohne Schlüssel (öffentliche Version, bis Riot zustimmt)
       gibt es nur Accounts, Wechsel, Queue, Draft ohne Counter und Settings. */
   caps: { riot: true, server: true },
@@ -45,6 +50,8 @@ export type Opt = {
   wall: boolean; motion: boolean; tray: boolean; notify: boolean; update: boolean; accept: boolean; login: boolean;
   /** Auto pick und Auto ban (nur eigene Builds): je 3 Champions in Reihenfolge, 0 = leer */
   autoPick: boolean; autoBan: boolean; picks: number[]; bans: number[];
+  /** Erst kurz vor Ablauf der Zeit bestätigen. Runen kurz vor Spielstart importieren */
+  last: boolean; runes: boolean;
   /** Zuletzt gewählte Queue und Rollen für die Suche */
   queue: number; pos: string[];
 };

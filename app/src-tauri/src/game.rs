@@ -1,5 +1,5 @@
 //! Game: Spielzustand und Draft aus dem League-Client, Spieler im laufenden Spiel über Spectator-V5.
-//! Tear liest nur und handelt nur auf Knopfdruck (Runen-Import, Annehmen).
+//! Tear liest nur und handelt nur auf Knopfdruck oder wenn der Spieler die Automatik einschaltet.
 
 use crate::lcu::Lcu;
 use crate::riot::{platform, RiotError};
@@ -11,6 +11,9 @@ type R<T> = Result<T, String>;
 
 /// Auto copy: eingeloggter Account, seit wann, schon kopiert.
 static AUTO: std::sync::Mutex<(String, i64, bool)> = std::sync::Mutex::new((String::new(), 0, false));
+
+/// Auto pick und Auto ban: Stand der laufenden Aktion.
+static DRAFT: std::sync::Mutex<Option<crate::draft::Auto>> = std::sync::Mutex::new(None);
 
 fn slim_team(t: &Value, mine: bool) -> Vec<Value> {
     t.as_array()
@@ -122,31 +125,22 @@ impl Lcu {
         self.req(Method::DELETE, "/lol-lobby/v2/lobby/matchmaking/search", None).await.is_some()
     }
 
-    /// Auto pick und Auto ban: ist gerade deine Aktion dran, den ersten freien Champion aus
-    /// deiner Liste wählen und bestätigen. Gibt zurück, was passiert ist.
-    pub async fn cs_auto(&self, picks: &[i64], bans: &[i64]) -> Value {
+    /// Auto pick und Auto ban: den ersten freien Champion aus deiner Liste erst hovern, dann bestätigen
+    /// (Ablauf in `draft.rs`). Gibt zurück, was bestätigt wurde.
+    pub async fn cs_auto(&self, picks: &[i64], bans: &[i64], last: bool) -> Value {
         let Some(s) = self.call("/lol-champ-select/v1/session").await else { return Value::Null };
-        let me = s["localPlayerCellId"].as_i64().unwrap_or(-1);
-        let acts: Vec<&Value> = s["actions"].as_array().into_iter().flatten().flat_map(|x| x.as_array().into_iter().flatten()).collect();
-        let Some(a) = acts.iter().find(|a| a["actorCellId"].as_i64() == Some(me) && a["isInProgress"] == true && a["completed"] != true) else { return Value::Null };
-        let kind = a["type"].as_str().unwrap_or("");
-        let done = |t: &str| -> Vec<i64> { acts.iter().filter(|x| x["type"] == t && x["completed"] == true).filter_map(|x| x["championId"].as_i64()).collect() };
-        let banned = done("ban");
-        let picked = done("pick");
-        let mates: Vec<i64> = s["myTeam"].as_array().into_iter().flatten().filter(|p| p["cellId"].as_i64() != Some(me))
-            .flat_map(|p| [p["championId"].as_i64().unwrap_or(0), p["championPickIntent"].as_i64().unwrap_or(0)]).filter(|&c| c > 0).collect();
-        let champ = match kind {
-            "ban" => bans.iter().find(|c| !banned.contains(c) && !mates.contains(c)).copied(),
-            "pick" => {
-                let ok: Vec<i64> = self.call("/lol-champ-select/v1/pickable-champion-ids").await.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
-                picks.iter().find(|c| ok.contains(c) && !banned.contains(c) && !picked.contains(c)).copied()
+        let pickable: Vec<i64> = match crate::draft::my_turn(&s) {
+            Some(a) if a["type"] == "pick" && !picks.is_empty() => {
+                self.call("/lol-champ-select/v1/pickable-champion-ids").await.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
             }
-            _ => None,
+            _ => Vec::new(),
         };
-        let Some(c) = champ else { return Value::Null };
-        let path = format!("/lol-champ-select/v1/session/actions/{}", a["id"]);
-        let ok = self.req(Method::PATCH, &path, Some(&json!({ "championId": c, "completed": true }))).await.is_some();
-        if ok { json!({ "kind": kind, "champ": c }) } else { Value::Null }
+        let step = DRAFT.lock().unwrap().get_or_insert_default().step(&s, picks, bans, last, &pickable, now_ms());
+        let Some(st) = step else { return Value::Null };
+        let body = if st.lock { json!({ "championId": st.champ, "completed": true }) } else { json!({ "championId": st.champ }) };
+        let ok = self.req(Method::PATCH, &format!("/lol-champ-select/v1/session/actions/{}", st.action), Some(&body)).await.is_some();
+        DRAFT.lock().unwrap().get_or_insert_default().result(&st, ok, now_ms());
+        if ok && st.lock { json!({ "kind": if st.ban { "ban" } else { "pick" }, "champ": st.champ }) } else { Value::Null }
     }
 
     pub async fn accept(&self) -> bool {
@@ -355,7 +349,7 @@ impl Service {
             };
             let _ = self.fetch_matches(p, puuid, &ids).await;
             let (mut roles, mut g, mut w, mut n) = (Map::new(), 0, 0, 0);
-            let (mut kda, mut form) = ([0i64; 3], Vec::new());
+            let (mut kda, mut all, mut form, mut page) = ([0i64; 3], [0i64; 3], Vec::new(), Value::Null);
             for m in self.db.matches(&ids) {
                 if m["remake"] == true {
                     continue;
@@ -367,7 +361,13 @@ impl Service {
                 if !pos.is_empty() {
                     *roles.entry(pos.to_string()).or_insert(json!(0)) = json!(roles.get(pos).and_then(|v| v.as_i64()).unwrap_or(0) + 1);
                 }
+                for (i, k) in ["k", "d", "a"].iter().enumerate() {
+                    all[i] += me[*k].as_i64().unwrap_or(0);
+                }
                 if me["champ"].as_i64() == Some(champ) {
+                    if page.is_null() {
+                        page = json!({"perks": me["perks"], "styles": me["styles"], "shards": me["shards"]});
+                    }
                     g += 1;
                     w += me["win"].as_bool().unwrap_or(false) as i64;
                     for (i, k) in ["k", "d", "a"].iter().enumerate() {
@@ -379,14 +379,17 @@ impl Service {
             o["games"] = json!(n);
             o["champ"] = json!([g, w]);
             o["kda"] = json!(kda);
+            o["all"] = json!(all);
             o["form"] = json!(form);
+            // Riot nennt im laufenden Spiel nur den Keystone: Runen aus dem letzten Spiel mit dem Champion
+            o["page"] = page;
         }
         Ok(o)
     }
 }
 
 /// Laufendes Spiel auf diesem PC: Riots offizielle Live Client Data API (nur lokal, nur lesen).
-/// K/D/A, CS, Level und Vision aller Spieler, Gold nur für dich, Ziele je Team.
+/// Spielzeit, Rollen aller Spieler und deine eigene vollständige Runenseite.
 pub async fn live_client() -> R<Value> {
     static HTTP: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     let http = HTTP.get_or_init(|| {
@@ -406,64 +409,21 @@ pub async fn live_client() -> R<Value> {
         .json()
         .await
         .map_err(|_| "no_game".to_string())?;
-    let team_of = |t: &Value| if t.as_str() == Some("CHAOS") { 200 } else { 100 };
-    let mut names: Map<String, Value> = Map::new();
     let players: Vec<Value> = d["allPlayers"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|p| {
-            let team = team_of(&p["team"]);
-            for k in ["riotIdGameName", "summonerName", "riotId"] {
-                if let Some(n) = p[k].as_str().filter(|n| !n.is_empty()) {
-                    names.insert(n.to_string(), json!(team));
-                    if let Some((a, _)) = n.split_once('#') {
-                        names.insert(a.to_string(), json!(team));
-                    }
-                }
-            }
             let raw = p["rawChampionName"].as_str().unwrap_or_default();
-            let key = raw.rsplit('_').next().unwrap_or_default();
-            let sc = &p["scores"];
-            json!({
-                "name": p["riotIdGameName"].as_str().or(p["summonerName"].as_str()).unwrap_or_default(),
-                "tag": p["riotIdTagLine"], "champ": key, "team": team, "lv": p["level"], "pos": p["position"],
-                "k": sc["kills"], "d": sc["deaths"], "a": sc["assists"], "cs": sc["creepScore"], "ward": sc["wardScore"],
-            })
+            json!({ "champ": raw.rsplit('_').next().unwrap_or_default(), "pos": p["position"] })
         })
         .collect();
-    // Türme, Drachen, Grubs, Baron je Team
-    let mut obj = [[0i64; 4]; 2];
-    for e in d["events"]["Events"].as_array().into_iter().flatten() {
-        let slot = match e["EventName"].as_str().unwrap_or_default() {
-            "TurretKilled" => 0,
-            "DragonKill" => 1,
-            "HordeKill" => 2,
-            "BaronKill" => 3,
-            _ => continue,
-        };
-        let team = if slot == 0 {
-            // Turret_T1_…: Turm von Blau gefallen, der Punkt geht an Rot
-            match e["TurretKilled"].as_str() {
-                Some(t) if t.contains("_T1_") => 200,
-                Some(t) if t.contains("_T2_") => 100,
-                _ => continue,
-            }
-        } else {
-            match e["KillerName"].as_str().and_then(|n| names.get(n)).and_then(|v| v.as_i64()) {
-                Some(t) => t,
-                None => continue,
-            }
-        };
-        obj[(team == 200) as usize][slot] += 1;
-    }
-    let ap = &d["activePlayer"];
+    let ids = |v: &Value| -> Vec<i64> { v.as_array().into_iter().flatten().filter_map(|x| x["id"].as_i64()).collect() };
+    let r = &d["activePlayer"]["fullRunes"];
     Ok(json!({
         "t": d["gameData"]["gameTime"],
-        "me": ap["riotIdGameName"].as_str().or(ap["summonerName"].as_str()).unwrap_or_default(),
-        "gold": ap["currentGold"],
         "p": players,
-        "obj": obj,
+        "perks": ids(&r["generalRunes"]),
+        "shards": ids(&r["statRunes"]),
     }))
 }
-

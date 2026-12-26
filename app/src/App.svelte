@@ -3,9 +3,10 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
   import { S, NAV, route, go, saveOpt, navOf, accOf, off, DEV, PERSONAL } from './lib/store.svelte';
-  import { api } from './lib/api';
+  import { api, type GameState } from './lib/api';
+  import { autoRunes } from './lib/runes';
   import { D, loadAccounts, switchTo, addAccount, isActive } from './lib/acc.svelte';
-  import { checkUpdate } from './lib/update';
+  import { checkUpdate, installUpdate } from './lib/update';
   import { toast } from './lib/ui';
   import { sg } from './lib/fmt';
   import Dlg from './views/Dlg.svelte';
@@ -108,13 +109,25 @@
       if (was !== g.phase) onPhase(was, g.phase);
       // Auto accept nur in eigenen Builds, bis Riot zustimmt
       if (PERSONAL && S.opt.accept && g.phase === 'ReadyCheck' && g.rc !== 'Accepted' && accepted !== String(g.inq)) { accepted = String(g.inq); api.accept(); }
-      // Auto pick und Auto ban: Tear wählt nur, wenn deine Aktion gerade dran ist
-      if (PERSONAL && g.phase === 'ChampSelect' && (S.opt.autoPick || S.opt.autoBan)) {
-        api.csAuto(S.opt.autoPick ? S.opt.picks.filter(Boolean) : [], S.opt.autoBan ? S.opt.bans.filter(Boolean) : [])
-          .then((r) => { if (r) toast(`${r.kind === 'ban' ? 'Banned' : 'Picked'} ${champName(r.champ)}`); }).catch(() => {});
+      if (g.phase !== 'ChampSelect') S.runesFor = runesTried = 0;
+      else if (PERSONAL) {
+        // Auto pick und Auto ban: Tear wählt nur, wenn deine Aktion gerade dran ist. Warten, damit sich zwei Durchläufe nicht überholen
+        if (S.opt.autoPick || S.opt.autoBan) {
+          const r = await api.csAuto(S.opt.autoPick ? S.opt.picks.filter(Boolean) : [], S.opt.autoBan ? S.opt.bans.filter(Boolean) : [], S.opt.last).catch(() => null);
+          if (r) toast(`${r.kind === 'ban' ? 'Banned' : 'Picked'} ${champName(r.champ)}`);
+        }
+        checkRunes(g);
       }
     }
-    gameT = setTimeout(pollGame, BUSY.includes(S.game.phase) || S.view === 'game' ? 1000 : 4000);
+    gameT = setTimeout(pollGame, BUSY.includes(S.game.phase) || S.view === 'game' ? (S.game.phase === 'ChampSelect' && (S.opt.autoPick || S.opt.autoBan) ? 500 : 1000) : 4000);
+  }
+  /** Auto runes: in den letzten Sekunden vor dem Spielstart, wenn kein Tausch mehr zu erwarten ist */
+  let runesTried = 0;
+  function checkRunes(g: GameState) {
+    const cs = g.cs, me = cs?.my.find((p) => p.cell === cs.me), c = me?.champ ?? 0;
+    if (!S.opt.runes || !(S.caps.riot || S.caps.server) || !cs || !c || cs.tphase !== 'FINALIZATION' || cs.left > 5 || S.runesFor === c || runesTried === c) return;
+    runesTried = c;
+    autoRunes(c, me!.pos.toUpperCase()).then((r) => toast(r ? `Runes imported for ${champName(c)}` : `No runes for ${champName(c)} yet`)).catch(() => toast('Could not import runes'));
   }
   function onPhase(was: string, now: string) {
     if (now === 'None' || now === 'Lobby' || was === 'Closed') checkMe();
@@ -172,7 +185,9 @@
     pollGame();
     const meT = setInterval(checkMe, 10_000);
     const un = listen<string>('settings-copied', (e) => { const a = accOf(e.payload); if (a) toast(`Settings copied to ${a.name}`); });
-    if (S.opt.update) setTimeout(() => checkUpdate(false), 8000);
+    // Nach dem Start und dann alle 3 Stunden, Tear läuft oft tagelang im Tray
+    const autoUpdate = () => { if (S.opt.update && !S.update) checkUpdate(false); };
+    const upS = setTimeout(autoUpdate, 8000), upT = setInterval(autoUpdate, 3 * 3600_000);
     api.caps().then((c) => { S.caps = c; route(); }).catch(() => {});
     route();
     addEventListener('hashchange', route);
@@ -188,7 +203,7 @@
       setTimeout(() => sp?.remove(), 700);
       api.ready().then((ms) => console.info('ready after', ms, 'ms'));
     }));
-    return () => { clearInterval(meT); clearTimeout(gameT); un.then((f) => f()); };
+    return () => { clearInterval(meT); clearTimeout(gameT); clearTimeout(upS); clearInterval(upT); un.then((f) => f()); };
   });
 </script>
 
@@ -218,6 +233,7 @@
       {#if S.caps.riot}<button class="sbtn" onclick={() => (S.palette = true)}>{@html ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>{/if}
       {#if S.accounts.length && S.game.phase === 'Closed'}<button class="btn sm" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
       {:else if S.game.phase === 'Starting'}<span class="tag" role="status"><span class="spin"></span>Starting</span>{/if}
+      {#if S.update}<button class="btn sm pri" onclick={installUpdate}>{@html ic('down')}Update to {S.update}</button>{/if}
       <div class="wc" role="group" aria-label="Window">
         <button aria-label="Minimize" data-tip="Minimize" onclick={() => win.minimize()}><svg viewBox="0 0 16 16"><path d="M3.5 8h9" /></svg></button>
         <button aria-label="Maximize" data-tip="Maximize" onclick={() => win.toggleMaximize()}><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="2.2" /></svg></button>
