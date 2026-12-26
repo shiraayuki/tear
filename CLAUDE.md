@@ -3,6 +3,7 @@
 Mit dem User auf Deutsch sprechen, kurz und ohne Fachjargon. Oberfläche der App nur auf Englisch.
 
 - Vor Änderungen an Aufbau oder Aussehen `docs/entscheidungen.md` lesen, vor allem zu Riot-Daten und Automatik `docs/riot.md`.
+- `mockup2/` ist ein zweiter Designvorschlag ohne Glas (direkt `mockup2/index.html` öffnen, Testdaten in `data.js`). Noch nicht entschieden, welche Vorlage gilt.
 - `mockup/tear-mockup.html` ist die Designvorlage und wird aus `mockup/src/` gebaut (`python mockup/build.py`). Nie direkt bearbeiten.
 - Nach Änderungen am Mockup `npm run check` in `mockup/tests` laufen lassen und Screenshots wirklich ansehen (1100, 1440, 1920 px breit).
 - Funktionen, die der User nicht bestätigt hat, gelten als Nein.
