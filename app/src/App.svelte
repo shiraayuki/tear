@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
   import { S, NAV, route, go, saveOpt, navOf, accOf, DEV, PERSONAL } from './lib/store.svelte';
@@ -10,7 +10,7 @@
   import { sg } from './lib/fmt';
   import Dlg from './views/Dlg.svelte';
   import { ic } from './lib/icons';
-  import { stack, ticon, av, rank, champName } from './lib/parts';
+  import { stack, ticon, av, rank, champName, champKey } from './lib/parts';
   import { initTips, lens, wall, hideTip, reduced } from './lib/ui';
   import Accounts from './views/Accounts.svelte';
   import Game from './views/Game.svelte';
@@ -53,6 +53,24 @@
         t.animate([{ transform: `translateY(${thY - y}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.3,1.25,.45,1)' });
       thY = y;
     });
+  });
+
+  // Hintergrund: dein meistgespielter Champion, auch ohne vorher Profile zu öffnen.
+  // Profile und Search setzen ihren eigenen.
+  let myTop = $state<number | null>(null);
+  $effect(() => {
+    const m = S.me;
+    if (!m) { myTop = null; return; }
+    untrack(async () => {
+      let p = await api.cached(m.puuid).catch(() => null);
+      if (!p?.mastery?.length) p = await api.refresh(m.puuid, m.platform, false).catch(() => null);
+      if (S.me?.puuid === m.puuid) myTop = p?.mastery?.[0]?.[0] ?? null;
+    });
+  });
+  $effect(() => {
+    const v = S.view, t = myTop;
+    S.dd;
+    if (v !== 'profile' && v !== 'search') untrack(() => (S.wall = t ? champKey(t) : null));
   });
 
   $effect(() => {
