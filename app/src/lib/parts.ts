@@ -2,6 +2,7 @@
 import { S } from './store.svelte';
 import { esc, hash, clamp } from './fmt';
 import type { Rank } from './api';
+import tearIcon from '../../src-tauri/icons/128x128.png';
 
 export const DD = 'https://ddragon.leagueoflegends.com';
 const CREST = 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/';
@@ -64,7 +65,7 @@ export function crest(r: Rank | null | undefined, s = 40) {
 export const tierColor = (r: Rank | null | undefined) => { const x = rank(r); return 'c' in x && x.c ? x.c : 'var(--mu)'; };
 
 /** Logo: Tropfen auf Verlauf */
-export const LOGO = `<span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9D8CFF"/><stop offset=".55" stop-color="#6E5BFF"/><stop offset="1" stop-color="#3FB8FF"/></linearGradient><linearGradient id="lgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E4E0FF"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lgA)"/><path d="M16 6.5c3.8 4.6 6.6 8.2 6.6 11.6a6.6 6.6 0 0 1-13.2 0c0-3.4 2.8-7 6.6-11.6z" fill="url(#lgB)"/><path d="M12.9 18.6a3.2 3.2 0 0 0 2.9 3" stroke="#6E5BFF" stroke-width="1.7" fill="none" stroke-linecap="round" opacity=".55"/></svg></span>`;
+export const LOGO = `<span class="mark" aria-hidden="true"><img src="${tearIcon}" alt=""></span>`;
 
 export function emb(r: Rank | null | undefined) {
   const x = rank(r);

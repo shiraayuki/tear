@@ -96,6 +96,11 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
             }
             // Vorgemerkte Einstellungen (Copy settings) für diesen Account
             if let Some(id) = m["puuid"].as_str() {
+                // Auto copy vom Main zuerst, gezielt vorgemerkte Einstellungen danach
+                if app.svc.auto_copy(l, id).await {
+                    use tauri::Emitter;
+                    let _ = app.svc.app.emit("settings-copied", id);
+                }
                 if app.svc.apply_pending(l, id).await {
                     use tauri::Emitter;
                     let _ = app.svc.app.emit("settings-copied", id);
@@ -104,6 +109,8 @@ async fn me(app: State<'_, App>) -> R<Option<Value>> {
             return Ok(Some(m));
         }
     }
+    // League läuft nicht oder niemand ist eingeloggt
+    app.svc.auto_reset();
     // League läuft nicht: dann den im Riot Client eingeloggten Account
     if let Some(rc) = &app.rc {
         if let Some(cur) = rc.current().await {
@@ -249,6 +256,16 @@ async fn copy_settings(app: State<'_, App>, targets: Vec<String>, what: Vec<Stri
 #[tauri::command]
 fn copy_cancel(app: State<'_, App>, targets: Vec<String>) {
     app.svc.copy_cancel(&targets);
+}
+
+#[tauri::command]
+fn copy_auto(app: State<'_, App>) -> Option<String> {
+    app.svc.auto_main()
+}
+
+#[tauri::command]
+fn copy_auto_set(app: State<'_, App>, main: Option<String>) {
+    app.svc.set_auto_main(main);
 }
 
 #[tauri::command]
@@ -417,6 +434,8 @@ pub fn run() {
             import_runes,
             copy_settings,
             copy_cancel,
+            copy_auto,
+            copy_auto_set,
             live_game,
             live_player,
             live_client,

@@ -35,7 +35,6 @@ export const S = $state({
   wall: null as string | null,
   palette: false,
   /** Seitenleiste eingeklappt */
-  col: localStorage.getItem('tear.col') === '1',
   platform: (localStorage.getItem('tear.platform') || 'euw1') as string,
   platforms: [] as [string, string][],
 });

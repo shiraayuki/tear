@@ -9,6 +9,9 @@ use serde_json::{json, Map, Value};
 
 type R<T> = Result<T, String>;
 
+/// Auto copy: eingeloggter Account, seit wann, schon kopiert.
+static AUTO: std::sync::Mutex<(String, i64, bool)> = std::sync::Mutex::new((String::new(), 0, false));
+
 fn slim_team(t: &Value, mine: bool) -> Vec<Value> {
     t.as_array()
         .into_iter()
@@ -233,6 +236,67 @@ impl Service {
             }
         }
         self.db.kv_set("copy_pending", &pend, now_ms());
+    }
+
+    /// Auto copy: Main-Account aus den Einstellungen (`copy_auto`), sonst keiner.
+    pub fn auto_main(&self) -> Option<String> {
+        self.db.kv_get("copy_auto").and_then(|(v, _)| v.as_str().map(String::from)).filter(|s| !s.is_empty())
+    }
+
+    pub fn set_auto_main(&self, main: Option<String>) {
+        self.db.kv_set("copy_auto", &json!(main.unwrap_or_default()), now_ms());
+    }
+
+    /// Auto copy, bei jedem Aufruf von `me` mit dem eingeloggten Account:
+    /// Ist es der Main, werden seine Einstellungen gemerkt. Ist es ein anderer, bekommt er sie einmal pro Login.
+    /// Erst nach 10 s Login, damit der Client seine eigenen Einstellungen schon geladen hat.
+    /// Gibt `true` zurück, wenn Einstellungen angewendet wurden.
+    pub async fn auto_copy(&self, lcu: &Lcu, puuid: &str) -> bool {
+        let Some(main) = self.auto_main() else { return false };
+        let since = {
+            let mut s = AUTO.lock().unwrap();
+            if s.0 != puuid {
+                *s = (puuid.to_string(), now_ms(), false);
+            }
+            if s.2 {
+                return false;
+            }
+            s.1
+        };
+        if now_ms() - since < 10_000 {
+            return false;
+        }
+        if puuid == main {
+            let Some((g, i)) = lcu.settings().await else { return false };
+            if g.get("General").is_none() || !i.is_object() {
+                return false;
+            }
+            let mut game = Map::new();
+            for w in ["k", "g", "i", "s"] {
+                for s in sections(w) {
+                    if let Some(v) = g.get(*s) {
+                        game.insert(s.to_string(), v.clone());
+                    }
+                }
+            }
+            let snap = json!({"game": game, "input": i});
+            if self.db.kv_get("copy_main").map(|x| x.0) != Some(snap.clone()) {
+                self.db.kv_set("copy_main", &snap, now_ms());
+            }
+            // Main bleibt nicht „fertig“: Änderungen während der Sitzung werden weiter gemerkt
+            return false;
+        }
+        let Some((snap, _)) = self.db.kv_get("copy_main") else { return false };
+        if !lcu.apply_settings(&snap["game"], &snap["input"]).await {
+            return false;
+        }
+        AUTO.lock().unwrap().2 = true;
+        true
+    }
+
+    /// Kein Account im Client eingeloggt: beim nächsten Login wieder kopieren.
+    pub fn auto_reset(&self) {
+        *AUTO.lock().unwrap() = (String::new(), 0, false);
     }
 
     /// Vorgemerkte Einstellungen für den gerade eingeloggten Account anwenden.

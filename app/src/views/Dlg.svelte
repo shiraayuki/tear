@@ -13,13 +13,19 @@
   const WHAT: [string, string][] = [['k', 'Keybinds'], ['g', 'Game'], ['i', 'Interface'], ['s', 'Sound']];
   let what = $state<string[]>(['k', 'g', 'i', 's']);
   let to = $state<string[]>([]);
+  // Auto copy: Einstellungen des Main-Accounts gehen bei jedem Wechsel automatisch auf die anderen
+  let auto = $state('');
+  function setAuto(v: string) {
+    auto = v;
+    api.copyAutoSet(v || null).then(() => toast(v ? `Auto copy from ${S.accounts.find((a) => a.puuid === v)?.name}` : 'Auto copy off')).catch((e) => toast(errText(e)));
+  }
 
   const from = $derived(S.accounts.find(isActive));
   $effect(() => {
     const d = D.d;
     if (!el) return;
     if (d && !el.open) {
-      if (d.k === 'copy') { what = ['k', 'g', 'i', 's']; to = S.accounts.filter((a) => a !== from).map((a) => a.puuid); }
+      if (d.k === 'copy') { what = ['k', 'g', 'i', 's']; to = S.accounts.filter((a) => a !== from).map((a) => a.puuid); api.copyAuto().then((m) => (auto = m && S.accounts.some((a) => a.puuid === m) ? m : '')).catch(() => {}); }
       el.showModal();
       tick().then(() => { ((el.querySelector('[autofocus]') ?? el.querySelector('.foot .pri') ?? el.querySelector('.foot button')) as HTMLElement | null)?.focus(); });
     } else if (!d && el.open) el.close();
@@ -82,10 +88,12 @@
         {#each S.accounts.filter((a) => a !== from) as a (a.puuid)}<label class="ck2"><input type="checkbox" checked={to.includes(a.puuid)} onchange={() => (to = toggle(to, a.puuid))}>{@html av(a.icon, a.name, 26)}<span>{a.name}</span></label>{/each}
       </fieldset>
     </div>
+    <label class="autoc"><span><b>Auto copy</b><small>From your main to the others on every switch</small></span><select class="sel" value={auto} onchange={(e) => setAuto(e.currentTarget.value)}><option value="">Off</option>{#each S.accounts as a (a.puuid)}<option value={a.puuid}>{a.name}</option>{/each}</select></label>
     <div class="foot"><button class="btn" onclick={closeDlg}>Cancel</button><button class="btn pri" onclick={copy}>Copy</button></div>
   {:else if D.d?.k === 'copy'}
     <h2 id="dh">Copy settings</h2>
     <p>Start League with the account to copy from.</p>
+    <label class="autoc"><span><b>Auto copy</b><small>From your main to the others on every switch</small></span><select class="sel" value={auto} onchange={(e) => setAuto(e.currentTarget.value)}><option value="">Off</option>{#each S.accounts as a (a.puuid)}<option value={a.puuid}>{a.name}</option>{/each}</select></label>
     <div class="foot"><button class="btn" onclick={closeDlg}>OK</button></div>
   {/if}
 </dialog>

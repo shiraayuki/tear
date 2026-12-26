@@ -4,7 +4,7 @@ Stand 26.12.2026. Neuere Wünsche gehen vor.
 
 ## Allgemein
 - Seit 26.12.2026 gilt Mockup 2 (`mockup2/`): dunkel, ohne Glas, flache Kacheln, weiche Animationen, kräftige Schrift, kein Neon. Die alte Glas-Vorlage (`mockup/`) gilt nicht mehr fürs Aussehen.
-- Seitenleiste ein- und ausklappbar (Strg B), Account unten links mit Schnellmenü. Keine Statuspunkte in Überschriften, nur der Punkt neben „Game“ in der Seitenleiste, wenn ein Spiel läuft. Kein „League is running“.
+- Seitenleiste immer schmal (nur Icons), klappt beim Draufzeigen auf und legt sich über die Seite, ohne den Inhalt zu verschieben. Oben links das Tear-Icon (Tropfen, wie das App-Icon). Kein Seitenname in der Titelleiste, die Suche sitzt dort in der Mitte. Account unten links mit Schnellmenü. Keine Statuspunkte in Überschriften, nur der Punkt neben „Game“ in der Seitenleiste, wenn ein Spiel läuft. Kein „League is running“.
 - Im Leerlauf läuft keine Animation endlos (WebView2 rechnet sonst ständig neue Bilder).
 - Leitmotiv „Stacken“, wie das Item Tear of the Goddess.
 - Eigene Titelleiste, Fensterknöpfe ohne Extra-Box, kein Tear-Icon im Rahmen.
@@ -60,3 +60,4 @@ Champion-Pool, Fazit nach dem Spiel, Suche als festes Feld in der Titelleiste, T
 - Updates: Tag `v*` pushen, GitHub baut und signiert. Der private Signierschlüssel liegt nur außerhalb des Repos und als Secret `TAURI_SIGNING_PRIVATE_KEY`.
 - Rust und Tauri 2, Oberfläche TypeScript und Svelte. Automatische Updates.
 - Riot-Anfragen laufen über einen eigenen Server mit Zwischenspeicher, damit Profile sofort da sind und der Schlüssel nicht in der App steckt.
+- Copy settings hat „Auto copy“: ein Main-Account wird gewählt. Solange er eingeloggt ist, merkt sich Tear seine Einstellungen, und jeder andere Account bekommt sie bei jedem Login einmal (10 s nach dem Login, damit der Client fertig geladen hat).

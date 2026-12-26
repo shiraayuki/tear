@@ -45,10 +45,15 @@
   // Auswahl in der Seitenleiste gleitet zur neuen Position
   let pillY = $state(-1);
   $effect(() => {
-    navOf(); S.col;
+    navOf(); open;
     tick().then(() => { const b = nav?.querySelector('.ni[aria-current=page]') as HTMLElement | null; pillY = b ? b.offsetTop : -1; });
   });
-  $effect(() => { localStorage.setItem('tear.col', S.col ? '1' : ''); });
+  // Seitenleiste: zu, klappt beim Draufzeigen auf und legt sich über die Seite, ohne sie zu verschieben
+  let hover = $state(false), focusIn = $state(false), quick = $state(false);
+  let hoverT: ReturnType<typeof setTimeout>;
+  const open = $derived(hover || focusIn || quick);
+  function sideEnter() { clearTimeout(hoverT); hoverT = setTimeout(() => (hover = true), 60); }
+  function sideLeave() { clearTimeout(hoverT); hoverT = setTimeout(() => (hover = false), 120); }
 
   // Hintergrund: dein meistgespielter Champion, auch ohne vorher Profile zu öffnen.
   // Profile und Search setzen ihren eigenen.
@@ -79,7 +84,6 @@
     const typing = el?.matches('input,select,textarea');
     if (D.d) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); S.palette = !S.palette; return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); S.col = !S.col; return; }
     if (typing || S.palette || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.found')) return;
     if (/^[1-5]$/.test(e.key)) go(NAV[+e.key - 1][0]);
   }
@@ -140,7 +144,6 @@
   }
 
   /* ---------- Account-Menü in der Titelleiste ---------- */
-  let quick = $state(false);
   let qBtn = $state<HTMLElement>();
   const qPos = $derived(quick && qBtn ? qBtn.getBoundingClientRect() : null);
   const live = $derived(!['Closed', 'Starting'].includes(S.game.phase));
@@ -190,27 +193,26 @@
 
 <svelte:window onkeydown={keys} />
 
-<div id="win" class={{ col: S.col }} style="--sw:{S.col ? 76 : 232}px">
-  <aside id="side">
-    <div class="logo">{@html LOGO}<span>Tear</span><button class="ib tog" aria-label="{S.col ? 'Expand' : 'Collapse'} sidebar" data-tip="{S.col ? 'Expand' : 'Collapse'} · Ctrl B" onclick={() => (S.col = !S.col)}>{@html ic('panel')}</button></div>
+<div id="win" style="--sw:76px">
+  <aside id="side" class={{ shut: !open, open }} onmouseenter={sideEnter} onmouseleave={sideLeave} onfocusin={(e) => (focusIn = (e.target as HTMLElement).matches(':focus-visible'))} onfocusout={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) focusIn = false; }}>
+    <div class="logo">{@html LOGO}<span>Tear</span></div>
     <nav class="nav" aria-label="Main navigation" bind:this={nav}><span class="pill" style="transform:translateY({Math.max(0, pillY)}px);opacity:{pillY < 0 ? 0 : 1}"></span>
       {#each NAV as [v, t], i (v)}
-        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)} data-tip={S.col ? t : undefined}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{:else}<kbd aria-hidden="true">{i + 1}</kbd>{/if}</a>
+        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{:else}<kbd aria-hidden="true">{i + 1}</kbd>{/if}</a>
       {/each}
     </nav>
     <div class="side-foot">
       {#if S.me}
-        <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" data-tip={S.col ? S.me.name : undefined} onclick={() => (quick = !quick)}><span class="avw">{@html av(S.meIcon, S.me.name, 38)}<i class={['st', live && 'on']} data-tip={live ? 'League is running' : 'League is closed'}></i></span><span class="sp"><span class="nm">{S.me.name} <span class="mu2">#{S.me.tag}</span></span><small>{S.meRank || 'Unranked'}</small></span>{@html ic('up')}</button>
+        <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" onclick={() => (quick = !quick)}><span class="avw">{@html av(S.meIcon, S.me.name, 38)}<i class={['st', live && 'on']} data-tip={live ? 'League is running' : 'League is closed'}></i></span><span class="sp"><span class="nm">{S.me.name} <span class="mu2">#{S.me.tag}</span></span><small>{S.meRank || 'Unranked'}</small></span>{@html ic('up')}</button>
       {:else if S.accounts.length}
-        <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} data-tip={S.col ? 'Accounts' : undefined} onclick={() => (quick = !quick)}><span class="avw">{@html av(0, 'T', 38)}<i class="st"></i></span><span class="sp"><span class="nm">Accounts</span><small>League is closed</small></span>{@html ic('up')}</button>
+        <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} onclick={() => (quick = !quick)}><span class="avw">{@html av(0, 'T', 38)}<i class="st"></i></span><span class="sp"><span class="nm">Accounts</span><small>League is closed</small></span>{@html ic('up')}</button>
       {:else}
-        <button class="acct" data-tip={S.col ? 'Add account' : undefined} onclick={addAccount}><span class="avw" style="width:34px;height:34px;display:grid;place-items:center">{@html ic('plus')}</span><span class="sp"><span class="nm">Add account</span></span></button>
+        <button class="acct" onclick={addAccount}><span class="avw" style="width:34px;height:34px;display:grid;place-items:center">{@html ic('plus')}</span><span class="sp"><span class="nm">Add account</span></span></button>
       {/if}
     </div>
   </aside>
   <div id="main"><div id="aura" aria-hidden="true"><i></i><i></i><i></i></div>
     <header id="top" class={{ scrolled }} data-tauri-drag-region>
-      <h1 data-tauri-drag-region>{#key navOf()}<span>{titles[navOf()]}</span>{/key}</h1>
       <button class="sbtn" onclick={() => (S.palette = true)}>{@html ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
       {#if S.accounts.length && S.game.phase === 'Closed'}<button class="btn sm" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
       {:else if S.game.phase === 'Starting'}<span class="tag" role="status"><span class="spin"></span>Starting</span>{/if}
@@ -235,7 +237,7 @@
 <Dlg />
 {#if quick && qPos}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="pop" id="pop" role="menu" tabindex="-1" style="left:{qPos.left}px;bottom:{innerHeight - qPos.top + 8}px;width:{S.col ? 280 : qPos.width}px;transform-origin:bottom left" onkeydown={(e) => {
+  <div class="pop" id="pop" role="menu" tabindex="-1" style="left:{qPos.left}px;bottom:{innerHeight - qPos.top + 8}px;width:{Math.max(280, qPos.width)}px;transform-origin:bottom left" onkeydown={(e) => {
     const L = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button')], i = L.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length]?.focus(); }
     else if (e.key === 'Tab') { e.preventDefault(); quick = false; qBtn?.focus(); }
