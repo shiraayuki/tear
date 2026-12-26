@@ -29,6 +29,29 @@ struct App {
 
 type R<T> = Result<T, String>;
 
+/// Wert aus einer `.env`: im Arbeitsordner oder darüber, sonst neben der Programmdatei oder darüber
+/// (damit die eigene Version auch über das Startmenü oder den Autostart ihre `.env` findet).
+pub(crate) fn dotenv(name: &str) -> Option<String> {
+    let starts = [std::env::current_dir().ok(), std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf()))];
+    for start in starts.into_iter().flatten() {
+        let mut dir = start;
+        for _ in 0..6 {
+            if let Ok(text) = std::fs::read_to_string(dir.join(".env")) {
+                let pre = format!("{name}=");
+                if let Some(v) = text.lines().find_map(|l| l.trim().strip_prefix(pre.as_str()).map(|v| v.trim().trim_matches('"').to_string())) {
+                    if !v.is_empty() {
+                        return Some(v);
+                    }
+                }
+            }
+            if !dir.pop() {
+                break;
+            }
+        }
+    }
+    None
+}
+
 #[tauri::command]
 fn platforms() -> Value {
     Value::Array(riot::PLATFORMS.iter().map(|p| json!([p.code, p.label])).collect())

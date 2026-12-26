@@ -22,21 +22,7 @@ fn server_url() -> Option<String> {
             return Some(v.trim().trim_end_matches('/').to_string());
         }
     }
-    let mut dir = std::env::current_dir().ok()?;
-    for _ in 0..5 {
-        if let Ok(t) = std::fs::read_to_string(dir.join(".env")) {
-            if let Some(v) = t.lines().find_map(|l| l.trim().strip_prefix("TEAR_SERVER=")) {
-                let v = v.trim().trim_matches('"').trim_end_matches('/');
-                if !v.is_empty() {
-                    return Some(v.to_string());
-                }
-            }
-        }
-        if !dir.pop() {
-            break;
-        }
-    }
-    None
+    crate::dotenv("TEAR_SERVER").map(|v| v.trim_end_matches('/').to_string())
 }
 
 impl Stats {

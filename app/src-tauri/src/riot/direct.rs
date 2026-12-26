@@ -21,7 +21,7 @@ pub struct RiotDirect {
     limits: Limiter,
 }
 
-/// Sucht RIOT_API_KEY in der Umgebung oder in einer `.env` im Arbeitsordner oder darüber.
+/// Sucht RIOT_API_KEY in der Umgebung oder in einer `.env` (siehe `crate::dotenv`).
 /// Wird zur Laufzeit gelesen, der Schlüssel steckt nie im Programm.
 #[cfg(any(debug_assertions, feature = "dev-key"))]
 fn load_key() -> Option<String> {
@@ -30,23 +30,7 @@ fn load_key() -> Option<String> {
             return Some(k.trim().to_string());
         }
     }
-    let mut dir = std::env::current_dir().ok()?;
-    for _ in 0..5 {
-        if let Ok(text) = std::fs::read_to_string(dir.join(".env")) {
-            for line in text.lines() {
-                if let Some(v) = line.trim().strip_prefix("RIOT_API_KEY=") {
-                    let v = v.trim().trim_matches('"');
-                    if !v.is_empty() {
-                        return Some(v.to_string());
-                    }
-                }
-            }
-        }
-        if !dir.pop() {
-            break;
-        }
-    }
-    None
+    crate::dotenv("RIOT_API_KEY")
 }
 
 #[cfg(not(any(debug_assertions, feature = "dev-key")))]
