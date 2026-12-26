@@ -6,7 +6,7 @@
   import { api, errText } from '../lib/api';
   import { av, emb, rank, stack } from '../lib/parts';
   import { ic } from '../lib/icons';
-  import { lens, toast } from '../lib/ui';
+  import { toast } from '../lib/ui';
 
   let el: HTMLDialogElement;
   const STEP = ['Close client', 'Switch account', 'Start client'];
@@ -21,7 +21,7 @@
     if (d && !el.open) {
       if (d.k === 'copy') { what = ['k', 'g', 'i', 's']; to = S.accounts.filter((a) => a !== from).map((a) => a.puuid); }
       el.showModal();
-      tick().then(() => { lens(el, 'dlg'); ((el.querySelector('[autofocus]') ?? el.querySelector('.foot .pri') ?? el.querySelector('.foot button')) as HTMLElement | null)?.focus(); });
+      tick().then(() => { ((el.querySelector('[autofocus]') ?? el.querySelector('.foot .pri') ?? el.querySelector('.foot button')) as HTMLElement | null)?.focus(); });
     } else if (!d && el.open) el.close();
   });
 

@@ -290,12 +290,14 @@ impl Service {
             };
             let _ = self.fetch_matches(p, puuid, &ids).await;
             let (mut roles, mut g, mut w, mut n) = (Map::new(), 0, 0, 0);
+            let (mut kda, mut form) = ([0i64; 3], Vec::new());
             for m in self.db.matches(&ids) {
                 if m["remake"] == true {
                     continue;
                 }
                 let Some(me) = m["p"].as_array().and_then(|a| a.iter().find(|x| x["puuid"] == puuid)) else { continue };
                 n += 1;
+                form.push(me["win"].as_bool().unwrap_or(false));
                 let pos = me["pos"].as_str().unwrap_or_default();
                 if !pos.is_empty() {
                     *roles.entry(pos.to_string()).or_insert(json!(0)) = json!(roles.get(pos).and_then(|v| v.as_i64()).unwrap_or(0) + 1);
@@ -303,12 +305,99 @@ impl Service {
                 if me["champ"].as_i64() == Some(champ) {
                     g += 1;
                     w += me["win"].as_bool().unwrap_or(false) as i64;
+                    for (i, k) in ["k", "d", "a"].iter().enumerate() {
+                        kda[i] += me[*k].as_i64().unwrap_or(0);
+                    }
                 }
             }
             o["roles"] = Value::Object(roles);
             o["games"] = json!(n);
             o["champ"] = json!([g, w]);
+            o["kda"] = json!(kda);
+            o["form"] = json!(form);
         }
         Ok(o)
     }
 }
+
+/// Laufendes Spiel auf diesem PC: Riots offizielle Live Client Data API (nur lokal, nur lesen).
+/// K/D/A, CS, Level und Vision aller Spieler, Gold nur für dich, Ziele je Team.
+pub async fn live_client() -> R<Value> {
+    static HTTP: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    let http = HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .timeout(std::time::Duration::from_millis(1500))
+            .no_proxy()
+            .build()
+            .unwrap_or_default()
+    });
+    let d: Value = http
+        .get("https://127.0.0.1:2999/liveclientdata/allgamedata")
+        .send()
+        .await
+        .map_err(|_| "no_game".to_string())?
+        .json()
+        .await
+        .map_err(|_| "no_game".to_string())?;
+    let team_of = |t: &Value| if t.as_str() == Some("CHAOS") { 200 } else { 100 };
+    let mut names: Map<String, Value> = Map::new();
+    let players: Vec<Value> = d["allPlayers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let team = team_of(&p["team"]);
+            for k in ["riotIdGameName", "summonerName", "riotId"] {
+                if let Some(n) = p[k].as_str().filter(|n| !n.is_empty()) {
+                    names.insert(n.to_string(), json!(team));
+                    if let Some((a, _)) = n.split_once('#') {
+                        names.insert(a.to_string(), json!(team));
+                    }
+                }
+            }
+            let raw = p["rawChampionName"].as_str().unwrap_or_default();
+            let key = raw.rsplit('_').next().unwrap_or_default();
+            let sc = &p["scores"];
+            json!({
+                "name": p["riotIdGameName"].as_str().or(p["summonerName"].as_str()).unwrap_or_default(),
+                "tag": p["riotIdTagLine"], "champ": key, "team": team, "lv": p["level"], "pos": p["position"],
+                "k": sc["kills"], "d": sc["deaths"], "a": sc["assists"], "cs": sc["creepScore"], "ward": sc["wardScore"],
+            })
+        })
+        .collect();
+    // Türme, Drachen, Grubs, Baron je Team
+    let mut obj = [[0i64; 4]; 2];
+    for e in d["events"]["Events"].as_array().into_iter().flatten() {
+        let slot = match e["EventName"].as_str().unwrap_or_default() {
+            "TurretKilled" => 0,
+            "DragonKill" => 1,
+            "HordeKill" => 2,
+            "BaronKill" => 3,
+            _ => continue,
+        };
+        let team = if slot == 0 {
+            // Turret_T1_…: Turm von Blau gefallen, der Punkt geht an Rot
+            match e["TurretKilled"].as_str() {
+                Some(t) if t.contains("_T1_") => 200,
+                Some(t) if t.contains("_T2_") => 100,
+                _ => continue,
+            }
+        } else {
+            match e["KillerName"].as_str().and_then(|n| names.get(n)).and_then(|v| v.as_i64()) {
+                Some(t) => t,
+                None => continue,
+            }
+        };
+        obj[(team == 200) as usize][slot] += 1;
+    }
+    let ap = &d["activePlayer"];
+    Ok(json!({
+        "t": d["gameData"]["gameTime"],
+        "me": ap["riotIdGameName"].as_str().or(ap["summonerName"].as_str()).unwrap_or_default(),
+        "gold": ap["currentGold"],
+        "p": players,
+        "obj": obj,
+    }))
+}
+

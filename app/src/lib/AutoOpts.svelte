@@ -38,7 +38,7 @@
       {#each [0, 1, 2] as i (i)}
         {@const id = S.opt[o.L][i] ?? 0}
         <button class={['slot', o.L === 'bans' && 'b']} data-cpk aria-haspopup="dialog" aria-expanded={open?.L === o.L && open.i === i} aria-label="{o.t} {i + 1}: {id ? champName(id) : 'empty'}" data-tip={id ? champName(id) : undefined} onclick={(e) => show(o.L, i, e)}>
-          {#if id}{@html ch(id, 48)}{:else}{@html ic('plus')}{/if}<i>{i + 1}</i>
+          {#if id}{@html ch(id, 46)}{:else}{@html ic('plus')}{/if}<span class="n">{i + 1}</span>
         </button>
       {/each}
     </div>

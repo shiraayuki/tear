@@ -55,6 +55,17 @@ export function rank(r: Rank | null | undefined) {
   return { t: apex ? name : `${name} ${r.div}`, none: false, lp: r.lp, ti, s: apex ? '' : r.div, c: TIERC[ti] ?? '#7D7672' };
 }
 
+/** Rang-Wappen von CommunityDragon, wie im Design (mockup2) */
+export function crest(r: Rank | null | undefined, s = 40) {
+  const t = r ? r.tier.toLowerCase() : 'unranked';
+  return `<img class="crest" style="--s:${s}px;width:${s}px;height:${s}px" src="${CREST}${t}.svg" alt="" draggable="false">`;
+}
+/** Farbe einer Stufe */
+export const tierColor = (r: Rank | null | undefined) => { const x = rank(r); return 'c' in x && x.c ? x.c : 'var(--mu)'; };
+
+/** Logo: Tropfen auf Verlauf */
+export const LOGO = `<span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9D8CFF"/><stop offset=".55" stop-color="#6E5BFF"/><stop offset="1" stop-color="#3FB8FF"/></linearGradient><linearGradient id="lgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E4E0FF"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lgA)"/><path d="M16 6.5c3.8 4.6 6.6 8.2 6.6 11.6a6.6 6.6 0 0 1-13.2 0c0-3.4 2.8-7 6.6-11.6z" fill="url(#lgB)"/><path d="M12.9 18.6a3.2 3.2 0 0 0 2.9 3" stroke="#6E5BFF" stroke-width="1.7" fill="none" stroke-linecap="round" opacity=".55"/></svg></span>`;
+
 export function emb(r: Rank | null | undefined) {
   const x = rank(r);
   const crest = x.none ? 'unranked' : r!.tier.toLowerCase();
@@ -72,6 +83,17 @@ export function rune(id: number, s: number) {
   const x = S.dd?.runes[String(id)];
   if (!x) return `<span class="rune" style="--s:${s}px"></span>`;
   return `<span class="rune" style="--s:${s}px" data-tip="${esc(x[0])}" role="img" aria-label="${esc(x[0])}">${pic(`${DD}/cdn/img/${x[1]}`)}</span>`;
+}
+/** Nur das Bild, für Stellen, deren Größe das CSS vorgibt */
+export function runeImg(id: number) {
+  const x = S.dd?.runes[String(id)], sh = SHARD[id];
+  if (x) return `<img src="${DD}/cdn/img/${x[1]}" alt="${esc(x[0])}" data-tip="${esc(x[0])}" draggable="false">`;
+  if (sh) return `<img src="${DD}/cdn/img/perk-images/StatMods/StatMods${sh[0]}Icon.png" alt="${esc(sh[1])}" data-tip="${esc(sh[1])}" draggable="false">`;
+  return '<img alt="">';
+}
+export function spellIt(id: number) {
+  const x = S.dd?.spells[String(id)];
+  return `<span class="it">${x ? `<img src="${DD}/cdn/${ver()}/img/spell/${x[0]}.png" alt="${esc(x[1])}" data-tip="${esc(x[1])}" draggable="false">` : ''}</span>`;
 }
 export const runeName = (id: number) => S.dd?.runes[String(id)]?.[0] ?? '';
 export function tree(id: number, s: number) {

@@ -38,7 +38,10 @@ export type ChampSelect = { me: number; left: number; at: number; tphase: string
 export type GameState = { phase: string; queue?: number; qname?: string; inq?: number; est?: number; rc?: string; cs?: ChampSelect };
 export type LivePart = { puuid: string | null; name: string; tag: string; team: number; champ: number; spells: number[]; icon: number; perks: number[]; styles: number[] };
 export type LiveGame = { id: number; queue: number; start: number; p: LivePart[] };
-export type LiveStats = { ranks: Rank[]; mastery: [number, number]; roles?: Record<string, number>; games?: number; champ?: [number, number] };
+export type LiveStats = { ranks: Rank[]; mastery: [number, number]; roles?: Record<string, number>; games?: number; champ?: [number, number]; kda?: [number, number, number]; form?: boolean[] };
+/** Laufendes Spiel auf diesem PC (Riots Live Client Data API): je Spieler K/D/A, CS, Level, Vision */
+export type LiveClientP = { name: string; tag?: string; champ: string; team: number; lv: number; pos?: string; k: number; d: number; a: number; cs: number; ward: number };
+export type LiveClient = { t: number; me: string; gold: number; p: LiveClientP[]; obj: [number[], number[]] };
 /** Werte aller Spieler vom eigenen Server. vs: [Gegner, Spiele, Siege des Champions] */
 export type RunePage = { styles: number[]; perks: number[]; shards: number[]; g: number; w: number };
 export type ChampStats = {
@@ -88,6 +91,7 @@ export const api = {
   champStats: (id: number, pos?: string) => invoke<ChampStats>('champ_stats', { id, pos: pos || null }),
   counters: (list: string) => invoke<Record<string, Counter>>('counters', { list }),
   livePlayer: (puuid: string, platform: string, champ: number, deep: boolean) => invoke<LiveStats>('live_player', { puuid, platform, champ, deep }),
+  liveClient: () => invoke<LiveClient>('live_client'),
   clientStart: () => invoke<boolean>('client_start'),
   clientPath: () => invoke<string | null>('client_path'),
   trayUpdate: (keep: boolean) => invoke('tray_update', { keep }),

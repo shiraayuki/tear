@@ -18,7 +18,7 @@ export const S = $state({
   meIcon: 0,
   dd: null as Static | null,
   opt: {
-    wall: saved.wall ?? true, solid: saved.solid ?? false, tray: saved.tray ?? true, notify: saved.notify ?? true,
+    wall: saved.wall ?? true, motion: saved.motion ?? matchMedia('(prefers-reduced-motion: reduce)').matches, tray: saved.tray ?? true, notify: saved.notify ?? true,
     update: saved.update ?? true, accept: saved.accept ?? false, login: saved.login ?? false,
     autoPick: saved.autoPick ?? false, autoBan: saved.autoBan ?? false, picks: saved.picks ?? [0, 0, 0], bans: saved.bans ?? [0, 0, 0],
     queue: saved.queue ?? 420, pos: saved.pos ?? ['MIDDLE', 'JUNGLE'],
@@ -34,12 +34,14 @@ export const S = $state({
   /** Champion für den Hintergrund (Data-Dragon-ID) */
   wall: null as string | null,
   palette: false,
+  /** Seitenleiste eingeklappt */
+  col: localStorage.getItem('tear.col') === '1',
   platform: (localStorage.getItem('tear.platform') || 'euw1') as string,
   platforms: [] as [string, string][],
 });
 
 export type Opt = {
-  wall: boolean; solid: boolean; tray: boolean; notify: boolean; update: boolean; accept: boolean; login: boolean;
+  wall: boolean; motion: boolean; tray: boolean; notify: boolean; update: boolean; accept: boolean; login: boolean;
   /** Auto pick und Auto ban (nur eigene Builds): je 3 Champions in Reihenfolge, 0 = leer */
   autoPick: boolean; autoBan: boolean; picks: number[]; bans: number[];
   /** Zuletzt gewählte Queue und Rollen für die Suche */

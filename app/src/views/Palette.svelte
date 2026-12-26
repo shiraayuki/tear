@@ -5,7 +5,7 @@
   import { ic } from '../lib/icons';
   import { av, rank, ch } from '../lib/parts';
   import { esc, clamp } from '../lib/fmt';
-  import { lens, hideTip } from '../lib/ui';
+  import { hideTip } from '../lib/ui';
 
   type Item = { g: string; t: string; sub: string; i: string; f: () => void | Promise<void> };
 
@@ -85,7 +85,6 @@
 
   onMount(() => {
     dlg.showModal();
-    lens(dlg, 'dlg');
     input.focus();
     hideTip();
     api.recent().then((r) => (recent = r));

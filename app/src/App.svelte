@@ -10,8 +10,8 @@
   import { sg } from './lib/fmt';
   import Dlg from './views/Dlg.svelte';
   import { ic } from './lib/icons';
-  import { stack, ticon, av, rank, champName, champKey } from './lib/parts';
-  import { initTips, lens, wall, hideTip, reduced } from './lib/ui';
+  import { av, rank, champName, champKey, LOGO } from './lib/parts';
+  import { initTips, wall, hideTip, reduced } from './lib/ui';
   import Accounts from './views/Accounts.svelte';
   import Game from './views/Game.svelte';
   import Profile from './views/Profile.svelte';
@@ -21,8 +21,8 @@
 
   const win = getCurrentWindow();
   let main: HTMLElement;
-  let bar: HTMLElement;
-  let nav: HTMLElement;
+  let view: HTMLElement;
+  let nav = $state<HTMLElement>();
   let scrolled = $state(false);
 
   const titles: Record<string, string> = Object.fromEntries(NAV);
@@ -34,26 +34,21 @@
     document.title = `${titles[navOf()]} – Tear`;
     if (key !== lastKey && main) {
       lastKey = key;
-      main.scrollTop = 0;
-      main.classList.remove('enter');
+      view.scrollTop = 0;
+      main.classList.remove('in');
       void main.offsetWidth;
-      main.classList.add('enter');
+      if (!S.opt.motion) main.classList.add('in');
       hideTip();
     }
   });
 
   // Auswahl in der Seitenleiste gleitet zur neuen Position
-  let thY: number | null = null;
+  let pillY = $state(-1);
   $effect(() => {
-    navOf();
-    tick().then(() => {
-      const t = nav?.querySelector('.th') as HTMLElement | null;
-      const y = (t?.parentElement as HTMLElement | null)?.offsetTop ?? null;
-      if (t && y != null && thY != null && thY !== y && !reduced())
-        t.animate([{ transform: `translateY(${thY - y}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.3,1.25,.45,1)' });
-      thY = y;
-    });
+    navOf(); S.col;
+    tick().then(() => { const b = nav?.querySelector('.ni[aria-current=page]') as HTMLElement | null; pillY = b ? b.offsetTop : -1; });
   });
+  $effect(() => { localStorage.setItem('tear.col', S.col ? '1' : ''); });
 
   // Hintergrund: dein meistgespielter Champion, auch ohne vorher Profile zu öffnen.
   // Profile und Search setzen ihren eigenen.
@@ -74,16 +69,17 @@
   });
 
   $effect(() => {
-    document.documentElement.classList.toggle('solid', S.opt.solid);
-    wall(S.opt.wall && !S.opt.solid ? S.wall ?? '' : '');
+    document.documentElement.classList.toggle('rm', S.opt.motion);
+    wall(S.opt.wall ? S.wall ?? '' : '');
     saveOpt();
-    tick().then(() => { lens(bar, 'bar'); lens(nav, 'nav'); });
   });
 
   function keys(e: KeyboardEvent) {
     const el = document.activeElement as HTMLElement;
     const typing = el?.matches('input,select,textarea');
+    if (D.d) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); S.palette = !S.palette; return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); S.col = !S.col; return; }
     if (typing || S.palette || e.ctrlKey || e.altKey || e.metaKey) return;
     if (/^[1-5]$/.test(e.key)) go(NAV[+e.key - 1][0]);
   }
@@ -147,6 +143,8 @@
   let quick = $state(false);
   let qBtn = $state<HTMLElement>();
   const qPos = $derived(quick && qBtn ? qBtn.getBoundingClientRect() : null);
+  const live = $derived(!['Closed', 'Starting'].includes(S.game.phase));
+  const busy = $derived(['Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(S.game.phase));
   const meAcc = $derived(S.me ? accOf(S.me.puuid) : undefined);
   $effect(() => { if (quick) tick().then(() => (document.querySelector('#pop [aria-checked=true], #pop button') as HTMLElement | null)?.focus()); });
   $effect(() => {
@@ -156,7 +154,7 @@
       if (S.me?.puuid !== m.puuid || !p) return;
       S.meIcon = p.icon;
       const r = rank(p.ranks.find((x) => x.q === 'solo'));
-      S.meRank = r.none ? r.t : `${r.t}, ${r.lp} LP`;
+      S.meRank = r.none ? r.t : `${r.t} · ${r.lp} LP`;
     });
   });
 
@@ -175,15 +173,14 @@
     addEventListener('hashchange', route);
     // Splash wie im Mockup, aber nur bis zum ersten Bild
     const sp = document.getElementById('splash');
-    if (sp) sp.innerHTML = ticon(64) + stack(0, { n: 16, h: 9 });
     api.platforms().then((p) => { S.platforms = p; });
     // Statische Daten: sofort aus der Datenbank, dann einmal täglich nachsehen
     api.staticData(false).then((d) => { if (d) S.dd = d; }).finally(() => {
       api.staticData(true).then((d) => { if (d && d.version !== S.dd?.version) S.dd = d; });
     });
     document.fonts.ready.then(() => requestAnimationFrame(() => {
-      sp?.classList.add('off');
-      setTimeout(() => sp?.remove(), 250);
+      sp?.classList.add('out');
+      setTimeout(() => sp?.remove(), 700);
       api.ready().then((ms) => console.info('ready after', ms, 'ms'));
     }));
     return () => { clearInterval(meT); clearTimeout(gameT); un.then((f) => f()); };
@@ -192,54 +189,59 @@
 
 <svelte:window onkeydown={keys} />
 
-<div id="app">
-  <header id="bar" class="lens" bind:this={bar} data-tauri-drag-region>
-    {#if S.me}
-      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" onclick={() => (quick = !quick)}>{@html av(S.meIcon, S.me.name, 26)}<span class="cut" style="min-width:0"><b>{S.me.name}</b><span class="faint">&nbsp;#{S.me.tag}</span>{#if S.meRank}<span class="muted" style="margin-left:10px;font-size:13px">{S.meRank}</span>{/if}</span>{@html ic('down')}</button></div>
-    {:else if S.accounts.length}
-      <div data-tauri-drag-region><button class="acsw" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} onclick={() => (quick = !quick)}><b style="padding-left:8px">Tear</b>{@html ic('down')}</button></div>
-    {:else}
-      <span class="disp ttl" data-tauri-drag-region>Tear</span>
-    {/if}
-    <div class="rt" data-tauri-drag-region>
-      {#if S.accounts.length && S.game.phase === 'Closed'}<button class="chip" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
-      {:else if S.game.phase === 'Starting'}<span class="chip" role="status"><span class="spin"></span>Client is starting</span>{/if}
-      <button class="ib sbtn" aria-label="Search" data-tip="Ctrl K" onclick={() => (S.palette = true)}>{@html ic('search')}</button>
-      <div class="wc" role="group" aria-label="Window">
-        <button aria-label="Minimize" onclick={() => win.minimize()}><svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg></button>
-        <button aria-label="Maximize" onclick={() => win.toggleMaximize()}><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="2.2" /></svg></button>
-        <button class="close" aria-label="Close" onclick={() => win.close()}><svg viewBox="0 0 12 12"><path d="m2.5 2.5 7 7M9.5 2.5l-7 7" /></svg></button>
-      </div>
+<div id="win" class={{ col: S.col }} style="--sw:{S.col ? 76 : 232}px">
+  <aside id="side">
+    <div class="logo">{@html LOGO}<span>Tear</span><button class="ib tog" aria-label="{S.col ? 'Expand' : 'Collapse'} sidebar" data-tip="{S.col ? 'Expand' : 'Collapse'} · Ctrl B" onclick={() => (S.col = !S.col)}>{@html ic('panel')}</button></div>
+    <nav class="nav" aria-label="Main navigation" bind:this={nav}><span class="pill" style="transform:translateY({Math.max(0, pillY)}px);opacity:{pillY < 0 ? 0 : 1}"></span>
+      {#each NAV as [v, t], i (v)}
+        <a class="ni" href="#{v}" aria-current={navOf() === v ? 'page' : undefined} aria-keyshortcuts={String(i + 1)} data-tip={S.col ? t : undefined}>{@html ic(v)}<span>{t}</span>{#if v === 'game' && busy}<i class="dot"></i>{:else}<kbd aria-hidden="true">{i + 1}</kbd>{/if}</a>
+      {/each}
+    </nav>
+    <div class="side-foot">
+      {#if S.me}
+        <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} aria-label="Active account {S.me.name} #{S.me.tag}{S.meRank ? ', ' + S.meRank : ''}. Switch account" data-tip={S.col ? S.me.name : undefined} onclick={() => (quick = !quick)}><span class="avw">{@html av(S.meIcon, S.me.name, 38)}<i class={['st', live && 'on']} data-tip={live ? 'League is running' : 'League is closed'}></i></span><span class="sp"><span class="nm">{S.me.name} <span class="mu2">#{S.me.tag}</span></span><small>{S.meRank || 'Unranked'}</small></span>{@html ic('up')}</button>
+      {:else if S.accounts.length}
+        <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} data-tip={S.col ? 'Accounts' : undefined} onclick={() => (quick = !quick)}><span class="avw">{@html av(0, 'T', 38)}<i class="st"></i></span><span class="sp"><span class="nm">Accounts</span><small>League is closed</small></span>{@html ic('up')}</button>
+      {:else}
+        <button class="acct" data-tip={S.col ? 'Add account' : undefined} onclick={addAccount}><span class="avw" style="width:34px;height:34px;display:grid;place-items:center">{@html ic('plus')}</span><span class="sp"><span class="nm">Add account</span></span></button>
+      {/if}
     </div>
-  </header>
-  <nav id="nav" class="lens" aria-label="Main navigation" bind:this={nav}>
-    {#each NAV as [v, t], i (v)}
-      <a href="#{v}" aria-current={navOf() === v ? 'page' : undefined} data-tip="Key {i + 1}">
-        {#if navOf() === v}<span class="th"></span>{/if}{@html ic(v)}<span>{t}</span>
-      </a>
-    {/each}
-  </nav>
-  <div id="edge" class={{ on: scrolled }}></div>
-  <main id="main" tabindex="-1" bind:this={main} onscroll={() => (scrolled = main.scrollTop > 6)}>
-    {#if S.view === 'accounts'}<Accounts />
-    {:else if S.view === 'game'}<Game />
-    {:else if S.view === 'profile'}<Profile />
-    {:else if S.view === 'search'}<Search />
-    {:else}<Settings />{/if}
-  </main>
+  </aside>
+  <div id="main"><div id="aura" aria-hidden="true"><i></i><i></i><i></i></div>
+    <header id="top" class={{ scrolled }} data-tauri-drag-region>
+      <h1 data-tauri-drag-region>{#key navOf()}<span>{titles[navOf()]}</span>{/key}</h1>
+      <button class="sbtn" onclick={() => (S.palette = true)}>{@html ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+      {#if S.accounts.length && S.game.phase === 'Closed'}<button class="btn sm" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
+      {:else if S.game.phase === 'Starting'}<span class="tag" role="status"><span class="spin"></span>Starting</span>{/if}
+      <div class="wc" role="group" aria-label="Window">
+        <button aria-label="Minimize" data-tip="Minimize" onclick={() => win.minimize()}><svg viewBox="0 0 16 16"><path d="M3.5 8h9" /></svg></button>
+        <button aria-label="Maximize" data-tip="Maximize" onclick={() => win.toggleMaximize()}><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="2.2" /></svg></button>
+        <button class="cl" aria-label="Close" data-tip={S.opt.tray ? 'Close to tray' : 'Close'} onclick={() => win.close()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
+      </div>
+    </header>
+    <div id="view" bind:this={view} onscroll={() => (scrolled = view.scrollTop > 4)}><div id="wall" aria-hidden="true"></div>
+      <main id="page" tabindex="-1" bind:this={main} class={{ lg: S.view === 'profile' || S.view === 'search' }}>
+        {#if S.view === 'accounts'}<Accounts />
+        {:else if S.view === 'game'}<Game />
+        {:else if S.view === 'profile'}<Profile />
+        {:else if S.view === 'search'}<Search />
+        {:else}<Settings />{/if}
+      </main>
+    </div>
+  </div>
 </div>
 {#if S.palette}<Palette />{/if}
 <Dlg />
 {#if quick && qPos}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="pop" id="pop" role="menu" tabindex="-1" style="left:{qPos.left}px;top:{qPos.bottom + 6}px;width:300px" onkeydown={(e) => {
+  <div class="pop" id="pop" role="menu" tabindex="-1" style="left:{qPos.left}px;bottom:{innerHeight - qPos.top + 8}px;width:{S.col ? 280 : qPos.width}px;transform-origin:bottom left" onkeydown={(e) => {
     const L = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button')], i = L.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length]?.focus(); }
     else if (e.key === 'Tab') { e.preventDefault(); quick = false; qBtn?.focus(); }
   }}>
     {#each S.accounts as a (a.puuid)}
       {@const r = rank(a.ranks.find((x) => x.q === 'solo'))}
-      <button class="mi" role="menuitemradio" aria-checked={isActive(a)} onclick={() => { quick = false; switchTo(a.puuid); }}>{@html av(a.icon, a.name, 30)}<span style="min-width:0">{a.name}<span class="faint">&nbsp;#{a.tag}</span><small>{a.expired || !a.login ? 'Login expired' : r.none ? 'Unranked' : `${r.t}, ${r.lp} LP`}</small></span>{#if isActive(a)}<span class="chk">{@html ic('check')}</span>{/if}</button>
+      <button class="mi" role="menuitemradio" aria-checked={isActive(a)} onclick={() => { quick = false; switchTo(a.puuid); }}>{@html av(a.icon, a.name, 30)}<span style="min-width:0">{a.name} <span class="mu2">#{a.tag}</span><small>{a.expired || !a.login ? 'Login expired' : r.none ? 'Unranked' : `${r.t} · ${r.lp} LP`}</small></span>{#if isActive(a)}<span class="chk">{@html ic('check')}</span>{/if}</button>
     {/each}
     {#if S.accounts.length}<hr>{/if}
     <button class="mi" role="menuitem" onclick={() => { quick = false; addAccount(); }}>{@html ic('plus')}<span>Add account</span></button>
@@ -247,4 +249,4 @@
     <button class="mi" role="menuitem" onclick={() => { quick = false; go('accounts'); }}>{@html ic('accounts')}<span>Manage accounts</span></button>
   </div>
 {/if}
-<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop,.acsw')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape' && quick) { quick = false; qBtn?.focus(); } }} />
+<svelte:document onclick={(e) => { if (quick && !(e.target as Element).closest('#pop,.acct')) quick = false; }} onkeydown={(e) => { if (e.key === 'Escape' && quick) { quick = false; qBtn?.focus(); } }} />

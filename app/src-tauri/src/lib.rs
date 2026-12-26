@@ -271,6 +271,12 @@ async fn live_player(app: State<'_, App>, puuid: String, platform: String, champ
     app.svc.live_player(&puuid, &platform, champ, deep).await
 }
 
+/// Werte des laufenden Spiels auf diesem PC (Live Client Data API)
+#[tauri::command]
+async fn live_client() -> R<Value> {
+    game::live_client().await
+}
+
 /// League starten: über den eingeloggten Riot Client, sonst den Riot Client selbst
 #[tauri::command]
 async fn client_start(app: State<'_, App>) -> R<bool> {
@@ -413,6 +419,7 @@ pub fn run() {
             copy_cancel,
             live_game,
             live_player,
+            live_client,
             champ_stats,
             counters,
             client_start,

@@ -1,13 +1,14 @@
 # Entscheidungen des Users
 
-Stand 25.12.2026. Neuere Wünsche gehen vor.
+Stand 26.12.2026. Neuere Wünsche gehen vor.
 
 ## Allgemein
-- Liquid-Glass-Stil, dunkel und weich, kräftige Schrift, kein Neon.
+- Seit 26.12.2026 gilt Mockup 2 (`mockup2/`): dunkel, ohne Glas, flache Kacheln, weiche Animationen, kräftige Schrift, kein Neon. Die alte Glas-Vorlage (`mockup/`) gilt nicht mehr fürs Aussehen.
+- Seitenleiste ein- und ausklappbar (Strg B), Account unten links mit Schnellmenü. Keine Statuspunkte in Überschriften, nur der Punkt neben „Game“ in der Seitenleiste, wenn ein Spiel läuft. Kein „League is running“.
+- Im Leerlauf läuft keine Animation endlos (WebView2 rechnet sonst ständig neue Bilder).
 - Leitmotiv „Stacken“, wie das Item Tear of the Goddess.
 - Eigene Titelleiste, Fensterknöpfe ohne Extra-Box, kein Tear-Icon im Rahmen.
 - Titelleiste schmal (44 px) und Seitenleiste reichen bis an den Fensterrand, ohne Hintergrundstreifen daneben. Beide wirken wie eine Fläche, auch der Lichteffekt läuft über beide. Das Account-Bild sitzt in der Ecke über der Seitenleiste.
-- Glas nur auf Leisten, Menüs und Dialogen. Kacheln sind fast deckend. Inhalt läuft beim Scrollen unter der Titelleiste durch.
 - Seitenleiste bis ganz unten, Einstellungen dort ganz unten. Punkte: Accounts, Game, Profile, Search, Settings.
 - Kein unnötiger Text, keine Beschreibungen, keine „Coming soon“-Bereiche.
 - Kacheln sauber ausgerichtet, überall 10 px Abstand, keine sichtbaren Scrollleisten.
@@ -17,8 +18,7 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Das Mockup zeigt auch auf dem Handy immer die Desktop-Ansicht.
 
 ## Accounts
-- Oben der angesehene Account mit LP-Verlauf als Graph und „LP per game“ (Durchschnitt plus und minus).
-- Unten die Liste: genau 5 Zeilen sichtbar, der Rest scrollt in der Box.
+- Links die Liste der Accounts, rechts der angesehene Account mit LP-Verlauf als Graph und „LP per game“ (Durchschnitt plus und minus). In schmalen Fenstern steht der Account unter der Liste.
 - Klick auf eine Zeile zeigt den Account oben. Gewechselt wird nur über „Switch“, auch über das Tray.
 - Einstellungen auf andere Accounts kopieren. Schalter „Auto login“.
 
@@ -27,11 +27,12 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Draft: Bans ganz links und rechts, in der Mitte nur die Zeit. Kein „Your turn“, kein Lock-in-Knopf, alle Plätze sehen gleich aus, Fenster ganz gefüllt.
 - Counter stehen neben jedem Champion beider Teams. **Counter und Vorschläge zeigen immer Winrates in Prozent, nie Punkte oder Abstände.**
 - Runen-Import auf Knopfdruck. Auto accept, Standard aus.
-- Auto ban und Auto pick (je 3 Champions in Reihenfolge) gibt es seit 26.12.2026 auf Wunsch des Users, aber wie Auto accept nur in eigenen Builds (`VITE_TEAR_PERSONAL=1`). Die öffentliche Version zeigt sie nicht, bis Riot zustimmt. Auto accept, Auto pick und Auto ban stehen im Game-Tab unter „Find a match“, nicht in Settings.
+- Auto ban und Auto pick (je 3 Champions in Reihenfolge) gibt es seit 26.12.2026 auf Wunsch des Users, aber wie Auto accept nur in eigenen Builds (`VITE_TEAR_PERSONAL=1`). Die öffentliche Version zeigt sie nicht, bis Riot zustimmt. Auto accept, Auto pick und Auto ban stehen im Game-Tab unter „Find a match“ und zusätzlich in Settings. Auto accept lässt sich auch in der Warteschlange umschalten.
 - Game ohne Spiel: ein zentriertes Feld „Find a match“ wie im Client (Queue, zwei Rollen als runde Icons mit Auswahlleiste, Auto pick und Auto ban als 3 Champion-Felder mit Suche, Abbrechen in der Warteschlange). In einer Gruppe ändert Tear die Queue nicht. Das Fazit des letzten Spiels hat der User am 26.12.2026 wieder gestrichen.
 - Dodge-Knopf im Draft neben dem Timer, zweimal klicken. Nutzt einen inoffiziellen Weg im League-Client, deshalb wie Auto accept nur in eigenen Builds.
-- Live: blaue Seite oben, rote unten, ohne Teamnamen. Keine Werte aus dem laufenden Spiel, nur Profilwerte: Rang, Winrate, Rollenverteilung in Prozent, Champion-Winrate, Mastery.
-- Klick auf eine Karte zeigt die Runen, Klick auf den Namen das Profil.
+- Live: blaue Seite oben, rote unten, je 5 hohe schmale Karten nebeneinander, ohne Teamnamen, ohne „Average“ und ohne Mastery. Rechts daneben eine Spalte mit Live-Werten (Kills, Türme, Drachen, Grubs, eigene KDA, CS/min, Kill-Beteiligung, Gold, Vision, Vergleich mit dem Gegner auf der Lane), gleich hoch wie die Karten.
+- Live-Werte kommen aus Riots offizieller Live Client Data API auf dem eigenen PC (`127.0.0.1:2999`), nicht aus dem Spielspeicher. Ohne sie zeigt Tear nur die Profilwerte.
+- Klick auf eine Karte dreht sie um und zeigt Runen, KDA, Spiele und Winrate auf dem Champion. Versteckte Spieler zeigen „Hidden by Riot“.
 
 ## Profile
 - Zeigt den eigenen eingeloggten Account. Läuft League nicht, den zuletzt eingeloggten.
