@@ -66,6 +66,7 @@ impl Lcu {
                     o["inq"] = m["timeInQueue"].clone();
                     o["est"] = m["estimatedQueueTime"].clone();
                     o["rc"] = m["readyCheck"]["playerResponse"].clone();
+                    o["rct"] = m["readyCheck"]["timer"].clone();
                 }
             }
             "ChampSelect" => {
@@ -327,6 +328,7 @@ pub async fn live_client() -> R<Value> {
     let http = HTTP.get_or_init(|| {
         reqwest::Client::builder()
             .danger_accept_invalid_certs(true)
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(std::time::Duration::from_millis(1500))
             .no_proxy()
             .build()

@@ -2,7 +2,7 @@
   // Game: schaltet nach Spielzustand um. Nur echte Daten: Draft aus dem League-Client,
   // Vorschläge und Runen aus den eigenen Spielen, Live-Spieler über Riots Spectator-Daten.
   // Counter und Winrates aller Spieler kommen vom eigenen Tear-Server, ohne ihn fehlen sie.
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { S, DEV, PERSONAL, go } from '../lib/store.svelte';
   import Seg from '../lib/Seg.svelte';
   import AutoOpts from '../lib/AutoOpts.svelte';
@@ -70,7 +70,23 @@
   function openRole(i: number, e: MouseEvent) {
     const b = e.currentTarget as HTMLElement, r = b.getBoundingClientRect();
     rOpen = rOpen?.i === i ? null : { i, x: r.left + r.width / 2, y: r.top - 8, btn: b };
+    if (rOpen) tick().then(() => (document.querySelector('.rpk button[aria-pressed=true], .rpk button') as HTMLElement | null)?.focus());
   }
+  function closeRole() { const b = rOpen?.btn; rOpen = null; b?.focus(); }
+  function roleKey(e: KeyboardEvent) {
+    const L = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button')], i = L.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeRole(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); L[(i + (e.key === 'ArrowRight' ? 1 : -1) + L.length) % L.length]?.focus(); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); (e.key === 'Home' ? L[0] : L.at(-1))?.focus(); }
+  }
+  /* Match found: Accept bekommt den Fokus, die Seitenleiste ist so lange gesperrt */
+  $effect(() => {
+    const on = kind === 'found' && !accepted;
+    if (on) tick().then(() => (document.querySelector('.acc-btn') as HTMLElement | null)?.focus());
+    const side = document.getElementById('side');
+    if (side) side.inert = on;
+    return () => { if (side) side.inert = false; };
+  });
   function pickRole(v: string) { if (!rOpen) return; const b = rOpen.btn; setPos(rOpen.i, v); rOpen = null; b.focus(); }
 
   async function findMatch() {
@@ -144,7 +160,7 @@
   const myChamp = $derived(meCs?.champ || meCs?.intent || 0);
   // Ein angeklickter Vorschlag gilt nur, bis du im Client etwas anderes wählst oder er weg ist
   const sel = $derived((pick && !meCs?.champ && !taken.has(pick) ? pick : 0) || myChamp || sugs[0]?.id || 0);
-  $effect(() => { if (kind !== 'draft') pick = 0; });
+  $effect(() => { if (kind !== 'draft') { pick = 0; imported = 0; } });
   let lastMine = 0;
   $effect(() => { const c = myChamp; untrack(() => { if (c !== lastMine) { lastMine = c; pick = 0; } }); });
 
@@ -197,6 +213,8 @@
     if (!m || kind !== 'live') return;
     try {
       const g = await api.live(m.puuid, m.platform);
+      // Das Spiel kann inzwischen vorbei sein: alte Antwort verwerfen
+      if (kind !== 'live') return;
       // Riot meldet laufende Spiele erst nach einer Weile
       if (!g) {
         noLiveSince ||= Date.now();
@@ -212,7 +230,7 @@
       }
     } catch (e) { liveErr = errText(e); liveT = setTimeout(loadLive, 30_000); }
   }
-  $effect(() => { if (kind === 'live') untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
+  $effect(() => { if (kind === 'live') untrack(() => { if (!live) loadLive(); }); else untrack(() => { live = null; st = {}; flip = ''; noLive = false; noLiveSince = 0; clearTimeout(liveT); }); });
   onDestroy(() => clearTimeout(liveT));
   const sides = $derived.by(() => {
     if (!live) return [];
@@ -232,16 +250,16 @@
   onDestroy(() => clearTimeout(lcT));
   const lcOf = (p: LivePart) => lc?.p.find((x) => x.champ.toLowerCase() === (champKey(p.champ) ?? '').toLowerCase()) ?? null;
   const LANES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const posOf = (p: LivePart, i: number) => { const x = lcOf(p)?.pos; return x && LANES.includes(x) ? x : LANES[i] ?? ''; };
+  const posOf = (p: LivePart, i: number) => { const x = lcOf(p)?.pos; return x && LANES.includes(x) ? x : ''; };
   const meLive = $derived(live?.p.find((p) => p.puuid === S.me?.puuid) ?? null);
   const kills = (t: number) => (lc ? lc.p.filter((x) => x.team === t).reduce((s, x) => s + x.k, 0) : 0);
-  const gameSec = $derived(lc ? Math.floor(lc.t) : live ? Math.max(0, Math.floor((now - live.start) / 1000)) : 0);
+  const gameSec = $derived(lc ? Math.floor(lc.t) : live && live.start > 0 ? Math.max(0, Math.floor((now - live.start) / 1000)) : 0);
   /** Gegner auf deiner Rolle */
   const oppLive = $derived.by(() => {
     if (!live || !meLive) return null;
     const mine = live.p.filter((p) => p.team === meLive.team), foe = live.p.filter((p) => p.team !== meLive.team);
     const mp = posOf(meLive, mine.indexOf(meLive));
-    return foe.find((p, i) => posOf(p, i) === mp) ?? null;
+    return mp ? foe.find((p, i) => posOf(p, i) === mp) ?? null : null;
   });
   function rolesOf(s: LiveStats | undefined) {
     if (!s?.roles || !s.games) return null;
@@ -254,7 +272,7 @@
 
   /* Match found: Riot gibt 10 Sekunden */
   let fAt = $state(0);
-  $effect(() => { if (kind === 'found') untrack(() => { if (!fAt) fAt = Date.now(); }); else fAt = 0; });
+  $effect(() => { if (kind === 'found') untrack(() => { if (!fAt) fAt = Date.now() - Math.min(10, S.game.rct ?? 0) * 1000; }); else fAt = 0; });
   const fLeft = $derived(fAt ? Math.max(0, 10 - (now - fAt) / 1000) : 10);
   const accepted = $derived(S.game.rc === 'Accepted');
   /* Draft-Timer: Ring läuft von der längsten Zeit dieser Phase herunter */
@@ -276,7 +294,7 @@
   {@const ckda = x?.kda && cg ? (x.kda[0] + x.kda[2]) / Math.max(1, x.kda[1]) : null}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class={['pc2', you && 'me', !p.puuid && 'hid', fl && 'fl']} role="button" tabindex="0" aria-pressed={fl} aria-label="{nm}, {champName(p.champ)}. Show runes"
-    onclick={(e) => { if (!(e.target as Element).closest('a')) flip = fl ? '' : key; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip = fl ? '' : key; } }}>
+    onclick={(e) => { if (!(e.target as Element).closest('a')) flip = fl ? '' : key; }} onkeydown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip = fl ? '' : key; } }}>
     {#if you}<span class="youb">You</span>{/if}
     <div class="pin">
       <div class="pf" inert={fl}>
@@ -324,8 +342,7 @@
 {:else if kind === 'found'}
   <div class="found" role="dialog" aria-modal="true" aria-labelledby="fh"><div class="box"><h2 id="fh">Match found</h2>
     <div class="ring"><svg viewBox="0 0 250 250"><circle class="tr" cx="125" cy="125" r="120" /><circle class="pr" cx="125" cy="125" r="120" pathLength="100" stroke-dasharray="100" stroke-dashoffset={100 - (fLeft / 10) * 100} /></svg>
-      <!-- svelte-ignore a11y_autofocus -->
-      <button class={['acc-btn', accepted && 'ok']} autofocus aria-label={accepted ? 'Accepted' : undefined} onclick={() => { if (!accepted) api.accept(); }}>{#if accepted}{@html ic('check')}{:else}Accept{/if}</button></div>
+      <button class={['acc-btn', accepted && 'ok']} aria-label={accepted ? 'Accepted' : undefined} onclick={() => { if (!accepted) api.accept(); }}>{#if accepted}{@html ic('check')}{:else}Accept{/if}</button></div>
     <span class="mu" role="status">{accepted ? 'Waiting for the other players' : PERSONAL && S.opt.accept ? 'Auto accept is on' : `${Math.ceil(fLeft)} seconds to accept`}</span>
   </div></div>
 {:else if kind === 'draft' && cs}
@@ -463,7 +480,7 @@
   </div></div></div>
   {#if rOpen}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="pop rpk" role="dialog" aria-label="{rOpen.i ? 'Secondary' : 'Primary'} role" tabindex="-1" style="left:{rOpen.x - ((rOpen.i ? 5 : 6) * 52 + 12) / 2}px;top:{rOpen.y - 72}px;min-width:0;transform-origin:bottom center" onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); const b = rOpen?.btn; rOpen = null; b?.focus(); } }}>
+    <div class="pop rpk" role="dialog" aria-label="{rOpen.i ? 'Secondary' : 'Primary'} role" tabindex="-1" style="left:{rOpen.x - ((rOpen.i ? 5 : 6) * 52 + 12) / 2}px;top:{rOpen.y - 72}px;min-width:0;transform-origin:bottom center" onkeydown={roleKey}>
       {#each POSL as [k, n], j (k)}
         {#if !(rOpen.i === 1 && k === 'FILL')}<button style="--i:{j}" aria-pressed={S.opt.pos[rOpen.i] === k} data-tip={n} aria-label={n} onclick={() => pickRole(k)}>{@html role(n)}</button>{/if}
       {/each}
@@ -471,4 +488,4 @@
   {/if}
 {/if}
 
-<svelte:window onclick={(e) => { if (rOpen && !(e.target as Element).closest('.rpk,[data-rp]')) rOpen = null; }} onresize={() => (rOpen = null)} />
+<svelte:window onkeydown={(e) => { if (rOpen && e.key === 'Escape') { e.preventDefault(); closeRole(); } }} onclick={(e) => { if (rOpen && !(e.target as Element).closest('.rpk,[data-rp]')) rOpen = null; }} onresize={() => (rOpen = null)} />

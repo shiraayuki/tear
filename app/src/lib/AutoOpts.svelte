@@ -47,5 +47,5 @@
 {/each}
 
 {#if open}
-  <ChampPick x={open.x} y={open.y} top={open.top} cur={S.opt[open.L][open.i] ?? 0} label="{open.L === 'picks' ? 'Auto pick' : 'Auto ban'} {open.i + 1}" onpick={pick} onclose={() => (open = null)} />
+  <ChampPick x={open.x} y={open.y} top={open.top} cur={S.opt[open.L][open.i] ?? 0} label="{open.L === 'picks' ? 'Auto pick' : 'Auto ban'} {open.i + 1}" onpick={pick} onclose={() => { const b = open?.btn; open = null; b?.focus(); }} />
 {/if}

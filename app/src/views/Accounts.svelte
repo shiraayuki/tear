@@ -141,6 +141,7 @@
     const L = [...(pop?.querySelectorAll<HTMLElement>('button') ?? [])], i = L.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMore(true); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length]?.focus(); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); (e.key === 'Home' ? L[0] : L.at(-1))?.focus(); }
   }
 
   /* ---------- Ziehen zum Sortieren ---------- */
@@ -243,6 +244,6 @@
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="pop" id="more" role="menu" tabindex="-1" bind:this={pop} style="left:{more.x}px;top:{more.y}px;min-width:190px" onkeydown={menuKey}>
     <button class="mi" role="menuitem" onclick={() => { const a = more!.a; more = null; go(`profile/${a.platform}/${a.puuid}`); }}>{@html ic('profile')}<span>Profile</span></button>
-    {#if !isActive(more.a)}<hr><button class="mi" role="menuitem" style="color:var(--loss)" onclick={() => { const a = more!.a; more = null; D.d = { k: 'remove', a, n: 0 }; }}>{@html ic('trash')}<span>Remove</span></button>{/if}
+    {#if !isActive(more.a)}<hr><button class="mi" role="menuitem" style="color:var(--loss)" onclick={() => { const a = more!.a; more = null; moreBtn?.focus(); D.d = { k: 'remove', a, n: 0 }; }}>{@html ic('trash')}<span>Remove</span></button>{/if}
   </div>
 {/if}

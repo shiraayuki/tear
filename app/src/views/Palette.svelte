@@ -84,10 +84,13 @@
   }
 
   onMount(() => {
+    // Fokus kommt nach dem Schließen zurück, wo er vorher war
+    const prev = document.activeElement as HTMLElement | null;
     dlg.showModal();
     input.focus();
     hideTip();
     api.recent().then((r) => (recent = r));
+    return () => { if (prev?.isConnected) prev.focus(); };
   });
 </script>
 
