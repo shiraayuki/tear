@@ -27,9 +27,9 @@ Stand 26.12.2026. Neuere Wünsche gehen vor.
 - Draft: Bans ganz links und rechts, in der Mitte nur die Zeit. Kein „Your turn“, kein Lock-in-Knopf, alle Plätze sehen gleich aus, Fenster ganz gefüllt.
 - Counter stehen neben jedem Champion beider Teams. **Counter und Vorschläge zeigen immer Winrates in Prozent, nie Punkte oder Abstände.**
 - Runen-Import auf Knopfdruck. Auto accept, Standard aus.
-- Auto ban und Auto pick (je 3 Champions in Reihenfolge) gibt es seit 26.12.2026 auf Wunsch des Users, aber wie Auto accept nur in eigenen Builds (`VITE_TEAR_PERSONAL=1`). Die öffentliche Version zeigt sie nicht, bis Riot zustimmt. Auto accept, Auto pick und Auto ban stehen im Game-Tab unter „Find a match“ und zusätzlich in Settings. Auto accept lässt sich auch in der Warteschlange umschalten.
+- Auto ban und Auto pick (je 3 Champions in Reihenfolge) gibt es seit 26.12.2026 auf Wunsch des Users, seit dem ersten Release (0.1.0) auf Wunsch des Users auch in der öffentlichen Version, wie Auto accept, Dodge und Auto login. Nur `VITE_TEAR_PERSONAL=0` schaltet sie aus. Auto accept, Auto pick und Auto ban stehen im Game-Tab unter „Find a match“ und zusätzlich in Settings. Auto accept lässt sich auch in der Warteschlange umschalten.
 - Game ohne Spiel: ein zentriertes Feld „Find a match“ wie im Client (Queue, zwei Rollen als runde Icons mit Auswahlleiste, Auto pick und Auto ban als 3 Champion-Felder mit Suche, Abbrechen in der Warteschlange). In einer Gruppe ändert Tear die Queue nicht. Das Fazit des letzten Spiels hat der User am 26.12.2026 wieder gestrichen.
-- Dodge-Knopf im Draft neben dem Timer, zweimal klicken. Nutzt einen inoffiziellen Weg im League-Client, deshalb wie Auto accept nur in eigenen Builds.
+- Dodge-Knopf im Draft neben dem Timer, zweimal klicken. Nutzt einen inoffiziellen Weg im League-Client. Auf Wunsch des Users in allen Builds.
 - Live: blaue Seite oben, rote unten, je 5 hohe schmale Karten nebeneinander, ohne Teamnamen, ohne „Average“ und ohne Mastery. Rechts daneben eine Spalte mit Live-Werten (Kills, Türme, Drachen, Grubs, eigene KDA, CS/min, Kill-Beteiligung, Gold, Vision, Vergleich mit dem Gegner auf der Lane), gleich hoch wie die Karten.
 - Live-Werte kommen aus Riots offizieller Live Client Data API auf dem eigenen PC (`127.0.0.1:2999`), nicht aus dem Spielspeicher. Ohne sie zeigt Tear nur die Profilwerte.
 - Klick auf eine Karte dreht sie um und zeigt Runen, KDA, Spiele und Winrate auf dem Champion. Versteckte Spieler zeigen „Hidden by Riot“.
@@ -48,7 +48,7 @@ Stand 26.12.2026. Neuere Wünsche gehen vor.
 Champion-Pool, Fazit nach dem Spiel, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“.
 
 ## Offen
-- Auto login: vorerst ein Schalter für die ganze App, nur in der Entwicklung sichtbar (wie Auto accept), bis Riot zustimmt.
+- Auto login: ein Schalter für die ganze App, in allen Builds (Wunsch des Users zum ersten Release).
 - Bann-Phase.
 - Server für alle Nutzer: der Pi läuft mit dem persönlichen Schlüssel nur für den User. Für eine öffentliche App braucht es den Production-Schlüssel und einen Server im Netz.
 
@@ -63,4 +63,4 @@ Champion-Pool, Fazit nach dem Spiel, Suche als festes Feld in der Titelleiste, T
 - Copy settings hat „Auto copy“: ein Main-Account wird gewählt. Solange er eingeloggt ist, merkt sich Tear seine Einstellungen, und jeder andere Account bekommt sie bei jedem Login einmal (10 s nach dem Login, damit der Client fertig geladen hat).
 - Live: Karten jedes Teams von links nach rechts in der Reihenfolge Top, Jungle, Mid, Bot, Support. Riot liefert keine sicheren Rollen, Tear schätzt sie (Draft-Rolle im eigenen Team, Position aus dem Spiel, Smite, letzte Spiele des Spielers, Hauptrolle des Champions; jede Rolle genau einmal). Falsche Rollen per Ziehen (oder Alt + Pfeil) tauschen, gilt für das laufende Spiel. Der Lane-Vergleich folgt der Zuordnung.
 - Seitenleiste ohne Zahlen beim Draufzeigen (die Tasten 1 bis 5 gehen trotzdem).
-- Öffentliche Version (bis Riot einen Production-Schlüssel gibt): ohne Riot-Schlüssel und ohne eigenen Server. Accounts, Wechsel, Copy settings, Queue, Draft ohne Counter, Vorschläge und Runen, Settings. Rang, Bild und LP-Verlauf des eingeloggten Accounts kommen aus dem League-Client. Profile und Search sind in der Seitenleiste ausgegraut („Coming soon“), die Suche oben fehlt, im Spiel steht nur „In game“. Account-IDs ohne Schlüssel: `local-<server>-<name#tag>`. Testen in der Entwicklung mit `TEAR_NO_RIOT=1` und `TEAR_DATA_DIR`.
+- Öffentliche Version (bis Riot einen Production-Schlüssel gibt): ohne Riot-Schlüssel und ohne eigenen Server. Accounts, Wechsel, Copy settings, Queue, Auto accept, Auto pick, Auto ban, Dodge, Auto login, Draft ohne Counter, Vorschläge und Runen, Settings. Rang, Bild und LP-Verlauf des eingeloggten Accounts kommen aus dem League-Client. Profile und Search sind in der Seitenleiste ausgegraut („Coming soon“), die Suche oben fehlt, im Spiel steht nur „In game“. Account-IDs ohne Schlüssel: `local-<server>-<name#tag>`. Testen in der Entwicklung mit `TEAR_NO_RIOT=1` und `TEAR_DATA_DIR`.

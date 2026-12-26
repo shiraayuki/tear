@@ -51,8 +51,9 @@ export type Opt = {
 
 /** Auto accept und Auto login nur in der Entwicklung, bis Riot zustimmt */
 export const DEV = import.meta.env.DEV;
-/** Eigene Builds (VITE_TEAR_PERSONAL=1 in app/.env.local): Auto accept und Auto login, bis Riot zustimmt */
-export const PERSONAL = DEV || import.meta.env.VITE_TEAR_PERSONAL === '1';
+/** Auto accept, Auto pick, Auto ban, Dodge und Auto login: seit 26.12.2026 auf Wunsch des Users in allen Builds.
+    Nur mit VITE_TEAR_PERSONAL=0 ausgeschaltet (z. B. für eine Version, die Riot prüft). */
+export const PERSONAL = DEV || import.meta.env.VITE_TEAR_PERSONAL !== '0';
 
 export const accOf = (puuid?: string | null) => S.accounts.find((a) => a.puuid === puuid);
 

@@ -20,7 +20,7 @@ Mit dem User auf Deutsch sprechen, kurz und ohne Fachjargon. Oberfläche der App
 - `server/` ist der eigene Server für Counter und Werte aller Spieler (läuft auf dem Raspberry Pi des Users). Die App findet ihn über `TEAR_SERVER` in `.env`.
 - Riot-Zugriffe nur über das `DataSource`-Trait in `app/src-tauri/src/riot/`, damit später ein eigener Server dazwischen passt.
 - Der persönliche Riot-Schlüssel ist da (20 Anfragen pro Sekunde, 100 in 2 Minuten). Er gilt nur für den User und Tests, nicht für eine öffentliche App.
-- Auto login, Auto accept, Auto pick und Auto ban nur in eigenen Builds (`VITE_TEAR_PERSONAL=1` in `app/.env.local`), erst veröffentlichen, wenn Riot zustimmt.
+- Auto login, Auto accept, Auto pick, Auto ban und Dodge sind seit 26.12.2026 auf Wunsch des Users auch in der öffentlichen Version (ausschalten nur mit `VITE_TEAR_PERSONAL=0`). Die öffentliche Version läuft ohne Riot-Schlüssel, siehe `docs/entscheidungen.md`.
 
 ## Reihenfolge
 
