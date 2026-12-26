@@ -34,3 +34,4 @@
 .lg .facts dd{font-size:18px;font-weight:700;margin:4px 0 0}
 .lg .facts small{display:block;font-size:12.5px;font-weight:600;margin-top:2px}
 @media (max-width:1250px){.gi{grid-template-columns:minmax(0,1fr)}}
+.qc .qa{margin-top:18px;border-top:1px solid var(--hair)}

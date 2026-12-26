@@ -5,6 +5,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { S, DEV, PERSONAL, go, accOf } from '../lib/store.svelte';
   import Seg from '../lib/Seg.svelte';
+  import AutoOpts from '../lib/AutoOpts.svelte';
   import { api, errText, type ChampStats, type Counter, type CsPlayer, type LiveGame, type LiveStats, type Part, type Profile } from '../lib/api';
   import { beaters, ch, champ, champName, champKey, emb, queueName, rank, rune, runeName, setup, shard, spell, wr, DD, POS_OF, ROLE_OF } from '../lib/parts';
   import { ic, role } from '../lib/icons';
@@ -375,6 +376,7 @@
         {#if S.opt.pos[0] !== 'FILL'}<div class="qr"><span class="muted">Secondary</span><Seg opts={POSL} cur={S.opt.pos[1]} label="Secondary role" pick={(v) => setPos(1, v)} /></div>{/if}
       {/if}
       <div class="row" style="margin-top:18px"><button class="btn pri" style="height:44px;padding:0 34px" disabled={qBusy || (party && !lob?.leader)} onclick={findMatch}>Find match</button>{#if party && !lob?.leader}<span class="sub">The party leader starts the search</span>{/if}</div>
+      {#if PERSONAL}<div class="qa"><AutoOpts /></div>{/if}
     </section>
     {#if lastGame}
       {@const g = lastGame}
