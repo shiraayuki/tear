@@ -92,7 +92,8 @@
     const grid: [number, string][] = [];
     for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) grid.push([Y(v), rankAbs(v).t]);
     const k = Math.min(6, n - 1), ticks: [number, string, string][] = [];
-    for (let j = 0; j < k; j++) { const q = Math.round((j * (n - 1)) / k); ticks.push([X(q), dfmt(G[q][0]), j ? 'middle' : 'start']); }
+    for (let j = 0; j < k; j++) { const q = Math.round((j * (n - 1)) / k), t = dfmt(G[q][0]); if (ticks.at(-1)?.[1] !== t) ticks.push([X(q), t, j ? 'middle' : 'start']); }
+    if (ticks.at(-1)?.[1] === dfmt(G[n - 1][0])) ticks.pop();
     ticks.push([W - mr, dfmt(G[n - 1][0]), 'end']);
     const pt = (i: number) => `${X(i).toFixed(1)} ${Y(V[i]).toFixed(1)}`;
     const ke = series.est;

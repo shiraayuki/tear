@@ -10,7 +10,7 @@
   import { sg } from './lib/fmt';
   import Dlg from './views/Dlg.svelte';
   import { ic } from './lib/icons';
-  import { stack, ticon, av, rank } from './lib/parts';
+  import { stack, ticon, av, rank, champName } from './lib/parts';
   import { initTips, lens, wall, hideTip, reduced } from './lib/ui';
   import Accounts from './views/Accounts.svelte';
   import Game from './views/Game.svelte';
@@ -90,6 +90,11 @@
       if (was !== g.phase) onPhase(was, g.phase);
       // Auto accept nur in eigenen Builds, bis Riot zustimmt
       if (PERSONAL && S.opt.accept && g.phase === 'ReadyCheck' && g.rc !== 'Accepted' && accepted !== String(g.inq)) { accepted = String(g.inq); api.accept(); }
+      // Auto pick und Auto ban: Tear wählt nur, wenn deine Aktion gerade dran ist
+      if (PERSONAL && g.phase === 'ChampSelect' && (S.opt.autoPick || S.opt.autoBan)) {
+        api.csAuto(S.opt.autoPick ? S.opt.picks.filter(Boolean) : [], S.opt.autoBan ? S.opt.bans.filter(Boolean) : [])
+          .then((r) => { if (r) toast(`${r.kind === 'ban' ? 'Banned' : 'Picked'} ${champName(r.champ)}`); }).catch(() => {});
+      }
     }
     gameT = setTimeout(pollGame, BUSY.includes(S.game.phase) || S.view === 'game' ? 1000 : 4000);
   }

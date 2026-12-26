@@ -27,7 +27,8 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Draft: Bans ganz links und rechts, in der Mitte nur die Zeit. Kein „Your turn“, kein Lock-in-Knopf, alle Plätze sehen gleich aus, Fenster ganz gefüllt.
 - Counter stehen neben jedem Champion beider Teams. **Counter und Vorschläge zeigen immer Winrates in Prozent, nie Punkte oder Abstände.**
 - Runen-Import auf Knopfdruck. Auto accept, Standard aus.
-- **Kein Auto ban und kein Auto lock in** (am 25.12.2026 wieder gestrichen, wegen Riots Regeln).
+- Auto ban und Auto pick (je 3 Champions in Reihenfolge, Settings) gibt es seit 26.12.2026 auf Wunsch des Users, aber wie Auto accept nur in eigenen Builds (`VITE_TEAR_PERSONAL=1`). Die öffentliche Version zeigt sie nicht, bis Riot zustimmt.
+- Game ohne Spiel: Suche starten (Queue, zwei Rollen, Abbrechen in der Warteschlange) und Fazit des letzten Spiels gegen den eigenen Schnitt auf dem Champion. In einer Gruppe ändert Tear die Queue nicht.
 - Live: blaue Seite oben, rote unten, ohne Teamnamen. Keine Werte aus dem laufenden Spiel, nur Profilwerte: Rang, Winrate, Rollenverteilung in Prozent, Champion-Winrate, Mastery.
 - Klick auf eine Karte zeigt die Runen, Klick auf den Namen das Profil.
 
@@ -42,7 +43,7 @@ Stand 25.12.2026. Neuere Wünsche gehen vor.
 - Champion-Seite: Win-, Pick- und Ban-Rate, Build, Runen mit Import, Strong und Weak against in Prozent, eigene Accounts mit dem Champion. Werte aller Spieler brauchen den eigenen Server.
 
 ## Gestrichen
-Champion-Pool, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“, Auto ban, Auto lock in.
+Champion-Pool, Suche als festes Feld in der Titelleiste, Tear-Icon im Rahmen, Muster-Filter, Schild „Autofilled“.
 
 ## Offen
 - Auto login: vorerst ein Schalter für die ganze App, nur in der Entwicklung sichtbar (wie Auto accept), bis Riot zustimmt.

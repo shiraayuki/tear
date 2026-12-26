@@ -78,6 +78,66 @@ impl Lcu {
         o
     }
 
+    /// Lobby: Queue, Anzahl Mitglieder, ob du die Gruppe leitest, deine Rollen.
+    pub async fn lobby(&self) -> Value {
+        let Some(l) = self.call("/lol-lobby/v2/lobby").await else { return Value::Null };
+        json!({
+            "queue": l["gameConfig"]["queueId"],
+            "members": l["members"].as_array().map_or(1, |m| m.len()),
+            "leader": l["localMember"]["isLeader"],
+            "pos": [l["localMember"]["firstPositionPreference"], l["localMember"]["secondPositionPreference"]],
+        })
+    }
+
+    /// Suche starten. Ohne Lobby oder allein in einer anderen Queue wird eine neue Lobby geöffnet.
+    /// In einer Gruppe ändert Tear die Queue nicht.
+    pub async fn queue_start(&self, queue: i64, pos: [String; 2]) -> R<()> {
+        let l = self.lobby().await;
+        if l.is_null() || l["queue"].as_i64() != Some(queue) {
+            if l["members"].as_u64().unwrap_or(1) > 1 {
+                return Err("party".into());
+            }
+            self.req(Method::POST, "/lol-lobby/v2/lobby", Some(&json!({ "queueId": queue }))).await.ok_or("no_lobby")?;
+        }
+        if [400, 420, 440].contains(&queue) {
+            let body = json!({ "firstPreference": pos[0], "secondPreference": pos[1] });
+            let _ = self.req(Method::PUT, "/lol-lobby/v2/lobby/members/localMember/position-preferences", Some(&body)).await;
+        }
+        self.req(Method::POST, "/lol-lobby/v2/lobby/matchmaking/search", None).await.ok_or("no_search")?;
+        Ok(())
+    }
+
+    pub async fn queue_stop(&self) -> bool {
+        self.req(Method::DELETE, "/lol-lobby/v2/lobby/matchmaking/search", None).await.is_some()
+    }
+
+    /// Auto pick und Auto ban: ist gerade deine Aktion dran, den ersten freien Champion aus
+    /// deiner Liste wählen und bestätigen. Gibt zurück, was passiert ist.
+    pub async fn cs_auto(&self, picks: &[i64], bans: &[i64]) -> Value {
+        let Some(s) = self.call("/lol-champ-select/v1/session").await else { return Value::Null };
+        let me = s["localPlayerCellId"].as_i64().unwrap_or(-1);
+        let acts: Vec<&Value> = s["actions"].as_array().into_iter().flatten().flat_map(|x| x.as_array().into_iter().flatten()).collect();
+        let Some(a) = acts.iter().find(|a| a["actorCellId"].as_i64() == Some(me) && a["isInProgress"] == true && a["completed"] != true) else { return Value::Null };
+        let kind = a["type"].as_str().unwrap_or("");
+        let done = |t: &str| -> Vec<i64> { acts.iter().filter(|x| x["type"] == t && x["completed"] == true).filter_map(|x| x["championId"].as_i64()).collect() };
+        let banned = done("ban");
+        let picked = done("pick");
+        let mates: Vec<i64> = s["myTeam"].as_array().into_iter().flatten().filter(|p| p["cellId"].as_i64() != Some(me))
+            .flat_map(|p| [p["championId"].as_i64().unwrap_or(0), p["championPickIntent"].as_i64().unwrap_or(0)]).filter(|&c| c > 0).collect();
+        let champ = match kind {
+            "ban" => bans.iter().find(|c| !banned.contains(c) && !mates.contains(c)).copied(),
+            "pick" => {
+                let ok: Vec<i64> = self.call("/lol-champ-select/v1/pickable-champion-ids").await.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+                picks.iter().find(|c| ok.contains(c) && !banned.contains(c) && !picked.contains(c)).copied()
+            }
+            _ => None,
+        };
+        let Some(c) = champ else { return Value::Null };
+        let path = format!("/lol-champ-select/v1/session/actions/{}", a["id"]);
+        let ok = self.req(Method::PATCH, &path, Some(&json!({ "championId": c, "completed": true }))).await.is_some();
+        if ok { json!({ "kind": kind, "champ": c }) } else { Value::Null }
+    }
+
     pub async fn accept(&self) -> bool {
         self.req(Method::POST, "/lol-matchmaking/v1/ready-check/accept", None).await.is_some()
     }

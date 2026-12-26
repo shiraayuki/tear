@@ -207,6 +207,26 @@ async fn game_state(app: State<'_, App>) -> R<Value> {
 }
 
 #[tauri::command]
+async fn lobby(app: State<'_, App>) -> R<Value> {
+    Ok(lc(&app)?.lobby().await)
+}
+
+#[tauri::command]
+async fn queue_start(app: State<'_, App>, queue: i64, pos: [String; 2]) -> R<()> {
+    lc(&app)?.queue_start(queue, pos).await
+}
+
+#[tauri::command]
+async fn queue_stop(app: State<'_, App>) -> R<bool> {
+    Ok(lc(&app)?.queue_stop().await)
+}
+
+#[tauri::command]
+async fn cs_auto(app: State<'_, App>, picks: Vec<i64>, bans: Vec<i64>) -> R<Value> {
+    Ok(lc(&app)?.cs_auto(&picks, &bans).await)
+}
+
+#[tauri::command]
 async fn ready_accept(app: State<'_, App>) -> R<bool> {
     Ok(lc(&app)?.accept().await)
 }
@@ -378,6 +398,10 @@ pub fn run() {
             metric,
             game_state,
             ready_accept,
+            lobby,
+            queue_start,
+            queue_stop,
+            cs_auto,
             import_runes,
             copy_settings,
             copy_cancel,

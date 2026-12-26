@@ -20,6 +20,8 @@ export const S = $state({
   opt: {
     wall: saved.wall ?? true, solid: saved.solid ?? false, tray: saved.tray ?? true, notify: saved.notify ?? true,
     update: saved.update ?? true, accept: saved.accept ?? false, login: saved.login ?? false,
+    autoPick: saved.autoPick ?? false, autoBan: saved.autoBan ?? false, picks: saved.picks ?? [0, 0, 0], bans: saved.bans ?? [0, 0, 0],
+    queue: saved.queue ?? 420, pos: saved.pos ?? ['MIDDLE', 'JUNGLE'],
   } as Opt,
   /** Eigene Accounts in der gespeicherten Reihenfolge */
   accounts: [] as Account[],
@@ -36,7 +38,13 @@ export const S = $state({
   platforms: [] as [string, string][],
 });
 
-export type Opt = { wall: boolean; solid: boolean; tray: boolean; notify: boolean; update: boolean; accept: boolean; login: boolean };
+export type Opt = {
+  wall: boolean; solid: boolean; tray: boolean; notify: boolean; update: boolean; accept: boolean; login: boolean;
+  /** Auto pick und Auto ban (nur eigene Builds): je 3 Champions in Reihenfolge, 0 = leer */
+  autoPick: boolean; autoBan: boolean; picks: number[]; bans: number[];
+  /** Zuletzt gewählte Queue und Rollen für die Suche */
+  queue: number; pos: string[];
+};
 
 /** Auto accept und Auto login nur in der Entwicklung, bis Riot zustimmt */
 export const DEV = import.meta.env.DEV;
