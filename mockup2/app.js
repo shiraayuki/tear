@@ -52,14 +52,14 @@ const me = () => accOf(S.active);
 /* ---------- Seitenleiste und Titelleiste ---------- */
 IC.panel = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/>';
 const NAV = [['accounts', 'Accounts', 'accounts'], ['game', 'Game', 'game'], ['profile', 'Profile', 'profile'], ['search', 'Search', 'search'], ['settings', 'Settings', 'settings']];
-const LOGO = `<svg viewBox="0 0 24 24"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A598FF"/><stop offset="1" stop-color="#5CD0FF"/></linearGradient></defs><path d="M12 2.5c3.6 4.4 6.5 7.9 6.5 11.4a6.5 6.5 0 0 1-13 0C5.5 10.4 8.4 6.9 12 2.5z" fill="url(#lg)"/><path d="M9.2 14.2a3 3 0 0 0 2.6 2.9" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/></svg>`;
+const LOGO = `<span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9D8CFF"/><stop offset=".55" stop-color="#6E5BFF"/><stop offset="1" stop-color="#3FB8FF"/></linearGradient><linearGradient id="lgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E4E0FF"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lgA)"/><path class="drop" d="M16 6.5c3.8 4.6 6.6 8.2 6.6 11.6a6.6 6.6 0 0 1-13.2 0c0-3.4 2.8-7 6.6-11.6z" fill="url(#lgB)"/><path d="M12.9 18.6a3.2 3.2 0 0 0 2.9 3" stroke="#6E5BFF" stroke-width="1.7" fill="none" stroke-linecap="round" opacity=".55"/></svg></span>`;
 function side() {
   const a = me(), live = !['closed', 'starting'].includes(S.game);
   $('#win').classList.toggle('col', !!S.col);
   $('#side').innerHTML = `<div class="logo">${LOGO}<span>Tear</span><button class="ib tog" data-a="collapse" aria-label="${S.col ? 'Expand' : 'Collapse'} sidebar" data-tip="${S.col ? 'Expand' : 'Collapse'} · Ctrl B">${ic('panel')}</button></div>
   <nav class="nav" aria-label="Main navigation"><span class="pill"></span>${NAV.map(([k, t, i], n) => `<button class="ni" data-a="nav" data-v="${k}" ${S.col ? `data-tip="${t}"` : ''} ${S.view === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${k === 'game' && ['queue', 'draft', 'live'].includes(S.game) ? '<i class="dot"></i>' : `<kbd>${n + 1}</kbd>`}</button>`).join('')}</nav>
-  <div class="side-foot"><div class="cst ${live ? 'on' : ''}" ${S.col ? `data-tip="${live ? 'League is running' : 'League is closed'}"` : ''}><i></i><span>${live ? 'League is running' : 'League is closed'}</span></div>
-  <button class="acct" data-a="switcher" aria-haspopup="menu" ${S.col ? `data-tip="${esc(a.name)}"` : ''}>${av(a.icon, 34, 'rgd')}<span class="sp"><span class="nm">${esc(a.name)} <span class="mu2">#${esc(a.tag)}</span></span><small>${rankTxt(a)}${a.tier >= 0 ? ` · ${a.lp} LP` : ''}</small></span>${ic('up')}</button></div>`;
+  <div class="side-foot">
+  <button class="acct" data-a="switcher" aria-haspopup="menu" ${S.col ? `data-tip="${esc(a.name)}"` : ''}><span class="avw">${av(a.icon, 34, 'rgd')}<i class="st ${live ? 'on' : ''}" data-tip="${live ? 'League is running' : 'League is closed'}"></i></span><span class="sp"><span class="nm">${esc(a.name)} <span class="mu2">#${esc(a.tag)}</span></span><small>${rankTxt(a)}${a.tier >= 0 ? ` · ${a.lp} LP` : ''}</small></span>${ic('up')}</button></div>`;
   $('#side .acct .av').style.setProperty('--c', a.color);
   pill();
 }
@@ -74,8 +74,8 @@ let lastTitle = '';
 function topbar() {
   const t = { accounts: 'Accounts', game: 'Game', profile: 'Profile', search: 'Search', settings: 'Settings' }[S.view];
   const an = t !== lastTitle; lastTitle = t;
-  $('#top').innerHTML = `<h1><span ${an ? '' : 'style="animation:none"'}>${t}</span></h1><button class="sbtn" data-a="palette">${ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl K</kbd></button>
-  <div class="wc"><button aria-label="Minimize" data-a="toast" data-v="Minimized to tray">${'<svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg>'}</button><button aria-label="Maximize"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button><button class="cl" aria-label="Close" data-a="toast" data-v="Tear keeps running in the tray">${ic('x')}</button></div>`;
+  $('#top').innerHTML = `<h1><span ${an ? '' : 'style="animation:none"'}>${t}</span></h1><button class="sbtn" data-a="palette">${ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+  <div class="wc" role="group" aria-label="Window"><button aria-label="Minimize" data-a="toast" data-v="Minimized to tray" data-tip="Minimize"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button><button aria-label="Maximize" data-tip="Maximize"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="2.2"/></svg></button><button class="cl" aria-label="Close" data-a="toast" data-v="Tear keeps running in the tray" data-tip="Close to tray"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>`;
 }
 
 /* ---------- Hintergrund ---------- */
@@ -584,6 +584,15 @@ document.addEventListener('keydown', (e) => {
   if (/^[1-5]$/.test(e.key) && !e.ctrlKey && !e.altKey) go(NAV[+e.key - 1][0]);
   if (e.key === 'Enter' && e.target.classList.contains('ar')) e.target.click();
 });
+/* Lichtkegel: Karten leuchten dort, wo die Maus ist */
+document.addEventListener('pointermove', (e) => {
+  const el = e.target.closest?.('.card,.ar,.mr,.lr,.kpi,.sg,.fact,.acct,.pc');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', e.clientX - r.left + 'px'); el.style.setProperty('--my', e.clientY - r.top + 'px');
+});
+/* Start: Logo erscheint kurz, dann die App */
+setTimeout(() => { const sp = $('#splash'); sp?.classList.add('out'); setTimeout(() => sp?.remove(), 700); }, 950);
 /* Tooltips */
 const tip = $('#tip');
 document.addEventListener('mouseover', (e) => {
