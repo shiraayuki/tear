@@ -48,6 +48,39 @@ pub fn my_turn(s: &Value) -> Option<&Value> {
     })
 }
 
+/// Zugeteilte Rolle, wenn es nicht deine erste Wahl ist (zweite Rolle oder Autofill), sonst None.
+/// Ohne feste Rollen (ARAM, eigene Spiele) oder mit Fill als erster Wahl gibt es keine falsche Rolle.
+pub fn off_role<'a>(s: &'a Value, main: &str) -> Option<&'a str> {
+    let me = s["localPlayerCellId"].as_i64()?;
+    let pos = s["myTeam"].as_array()?.iter().find(|p| p["cellId"].as_i64() == Some(me))?["assignedPosition"].as_str()?;
+    let any = matches!(main.to_ascii_uppercase().as_str(), "" | "FILL" | "UNSELECTED");
+    (!any && !pos.is_empty() && !pos.eq_ignore_ascii_case(main)).then_some(pos)
+}
+
+/// Deine nächste offene Aktion fürs Handy: läuft sie gerade, sonst der spätere Pick (nur zum Vorzeigen).
+fn next_action(s: &Value) -> Option<(&Value, bool)> {
+    if let Some(a) = my_turn(s) {
+        return Some((a, true));
+    }
+    let me = s["localPlayerCellId"].as_i64()?;
+    actions(s).find(|a| a["actorCellId"].as_i64() == Some(me) && a["type"] == "pick" && a["completed"] != true).map(|a| (a, false))
+}
+
+/// Was das Handy zeigt: kind = worum es geht, turn = nur gesetzt, wenn du bestätigen darfst.
+pub fn phone_view(s: &Value) -> Value {
+    match next_action(s) {
+        Some((a, now)) => serde_json::json!({"kind": a["type"], "turn": if now { a["type"].clone() } else { Value::Null }, "champ": a["championId"]}),
+        None => serde_json::json!({}),
+    }
+}
+
+/// Aktion für eine Wahl vom Handy. Passt `kind` nicht mehr (aus Bann wurde Pick), passiert nichts,
+/// sonst würde ein verspäteter Tipp den gebannten Champion wählen.
+pub fn phone_action(s: &Value, kind: &str, lock: bool) -> Option<i64> {
+    let (a, now) = next_action(s)?;
+    (a["type"] == kind && (now || !lock)).then(|| a["id"].as_i64())?
+}
+
 impl Auto {
     fn left(&mut self, s: &Value, now: i64) -> i64 {
         let t = &s["timer"];
@@ -188,6 +221,32 @@ mod tests {
         assert_eq!(a.step(&cs("BAN_PICK", "pick", 99, 1000), &[20], &[], false, &[], 0), None);
         assert_eq!(a.step(&cs("BAN_PICK", "pick", 99, 9000), &[20], &[], true, &[], 0), None);
         assert_eq!(a.step(&cs("BAN_PICK", "pick", 99, 1000), &[20], &[], true, &[], 8000), st(99, false, true));
+    }
+
+    #[test]
+    fn phone() {
+        let s = |phase: &str, ban_done: bool| json!({"localPlayerCellId": 2, "timer": {"phase": phase}, "actions": [
+            [{"id": 1, "actorCellId": 2, "type": "ban", "isInProgress": !ban_done, "completed": ban_done, "championId": 10}],
+            [{"id": 2, "actorCellId": 2, "type": "pick", "isInProgress": ban_done, "completed": false, "championId": 0}]]});
+        // Vorbereitung: Pick nur vorzeigen
+        assert_eq!(phone_action(&s("PLANNING", false), "pick", false), Some(2));
+        assert_eq!(phone_action(&s("PLANNING", false), "pick", true), None);
+        assert_eq!(phone_action(&s("BAN_PICK", false), "ban", true), Some(1));
+        // Verspäteter Bann darf nicht als Pick durchgehen
+        assert_eq!(phone_action(&s("BAN_PICK", true), "ban", true), None);
+        assert_eq!(phone_action(&s("BAN_PICK", true), "pick", true), Some(2));
+        assert_eq!(phone_view(&s("PLANNING", false))["turn"], Value::Null);
+    }
+
+    #[test]
+    fn only_main_role() {
+        let s = |pos: &str| json!({"localPlayerCellId": 2, "myTeam": [{"cellId": 1, "assignedPosition": "top"}, {"cellId": 2, "assignedPosition": pos}]});
+        assert_eq!(off_role(&s("middle"), "MIDDLE"), None);
+        assert_eq!(off_role(&s("jungle"), "MIDDLE"), Some("jungle"));
+        assert_eq!(off_role(&s("utility"), "MIDDLE"), Some("utility"));
+        assert_eq!(off_role(&s("utility"), "FILL"), None);
+        assert_eq!(off_role(&s(""), "MIDDLE"), None); // ARAM
+        assert_eq!(off_role(&s("top"), "UNSELECTED"), None);
     }
 
     #[test]

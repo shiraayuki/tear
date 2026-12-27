@@ -4,6 +4,7 @@ mod ddragon;
 mod draft;
 mod game;
 mod lcu;
+mod phone;
 mod riotclient;
 mod secret;
 mod riot;
@@ -26,6 +27,7 @@ struct App {
     lcu: Option<lcu::Lcu>,
     rc: Option<riotclient::RiotClient>,
     stats: stats::Stats,
+    phone: phone::Phone,
 }
 
 type R<T> = Result<T, String>;
@@ -181,8 +183,8 @@ async fn rc_state(app: State<'_, App>) -> R<Value> {
 }
 
 #[tauri::command]
-async fn account_add_begin(app: State<'_, App>) -> R<Value> {
-    app.svc.add_begin(rc(&app)?).await
+async fn account_add_begin(app: State<'_, App>, game: String) -> R<Value> {
+    app.svc.add_begin(rc(&app)?, riotclient::game(&game)).await
 }
 
 #[tauri::command]
@@ -227,8 +229,8 @@ fn account_reorder(app: State<'_, App>, ids: Vec<String>) {
 }
 
 #[tauri::command]
-async fn account_switch(app: State<'_, App>, puuid: String) -> R<()> {
-    app.svc.switch(rc(&app)?, &puuid).await
+async fn account_switch(app: State<'_, App>, puuid: String, game: String) -> R<()> {
+    app.svc.switch(rc(&app)?, &puuid, riotclient::game(&game)).await
 }
 
 #[tauri::command]
@@ -278,8 +280,8 @@ async fn cs_dodge(app: State<'_, App>) -> R<bool> {
 }
 
 #[tauri::command]
-async fn cs_auto(app: State<'_, App>, picks: Vec<i64>, bans: Vec<i64>, last: bool) -> R<Value> {
-    Ok(lc(&app)?.cs_auto(&picks, &bans, last).await)
+async fn cs_auto(app: State<'_, App>, picks: Vec<i64>, bans: Vec<i64>, last: bool, main: String) -> R<Value> {
+    Ok(lc(&app)?.cs_auto(&picks, &bans, last, &main).await)
 }
 
 #[tauri::command]
@@ -344,15 +346,47 @@ async fn live_client() -> R<Value> {
     game::live_client().await
 }
 
-/// League starten: über den eingeloggten Riot Client, sonst den Riot Client selbst
+/// Spiel starten: über den eingeloggten Riot Client, sonst den Riot Client selbst.
+/// Andere laufende Spiele werden vorher geschlossen.
 #[tauri::command]
-async fn client_start(app: State<'_, App>) -> R<bool> {
+async fn client_start(app: State<'_, App>, game: String) -> R<bool> {
+    let g = riotclient::game(&game);
     if let Some(rc) = &app.rc {
+        let run = rc.running_games().await;
+        for o in riotclient::GAMES.iter().filter(|o| o.id != g.id && run.contains(&o.id)) {
+            o.close();
+        }
+        if run.contains(&g.id) {
+            return Ok(true);
+        }
         if riotclient::running() && rc.current().await.is_some() {
-            return Ok(rc.launch_league().await);
+            return Ok(rc.launch(g).await);
         }
     }
-    Ok(riotclient::start())
+    Ok(riotclient::start(g))
+}
+
+/// Steuerung vom Handy: Zustand mit QR-Code, ein- und ausschalten, neuer Code
+#[tauri::command]
+async fn phone_state(app: State<'_, App>) -> R<Value> {
+    Ok(app.phone.view())
+}
+
+#[tauri::command]
+async fn phone_set(h: tauri::AppHandle, app: State<'_, App>, on: bool, fresh: bool) -> R<Value> {
+    app.phone.set(&h, on, fresh)?;
+    Ok(app.phone.view())
+}
+
+/// Installierte und laufende Spiele
+#[tauri::command]
+async fn games(app: State<'_, App>) -> R<Value> {
+    let have: Vec<&str> = riotclient::GAMES.iter().filter(|g| g.installed()).map(|g| g.id).collect();
+    let run = match &app.rc {
+        Some(rc) => rc.running_games().await,
+        None => Vec::new(),
+    };
+    Ok(json!({"have": have, "run": run}))
 }
 
 /// Riot Client: Pfad, wenn gefunden
@@ -431,7 +465,8 @@ pub fn run() {
             let src = if std::env::var_os("TEAR_NO_RIOT").is_some() { None } else { src };
             let svc = Service::new(db, src, app.handle().clone());
             tray::create(app.handle())?;
-            app.manage(App { svc, http, lcu: if no_client { None } else { lcu::Lcu::new() }, rc: if no_client { None } else { riotclient::RiotClient::new() }, stats: stats::Stats::new() });
+            app.manage(App { svc, http, lcu: if no_client { None } else { lcu::Lcu::new() }, rc: if no_client { None } else { riotclient::RiotClient::new() }, stats: stats::Stats::new(), phone: Default::default() });
+            app.state::<App>().phone.resume(app.handle());
             // LP-Verlauf: alle 5 Minuten die Ränge der eigenen Accounts
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -441,6 +476,17 @@ pub fn run() {
                     a.svc.record_all().await;
                     sync_lp(&a).await;
                     tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+                }
+            });
+            // Gespeicherte Sitzung des eingeloggten Accounts aktuell halten
+            let h = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                    let a = h.state::<App>();
+                    if let Some(rc) = &a.rc {
+                        a.svc.keep_fresh(rc).await;
+                    }
                 }
             });
             // Falls die Oberfläche nie meldet, das Fenster trotzdem zeigen.
@@ -496,6 +542,9 @@ pub fn run() {
             champ_stats,
             counters,
             client_start,
+            games,
+            phone_state,
+            phone_set,
             client_path,
             tray_update
         ])

@@ -126,9 +126,19 @@ impl Lcu {
     }
 
     /// Auto pick und Auto ban: den ersten freien Champion aus deiner Liste erst hovern, dann bestätigen
-    /// (Ablauf in `draft.rs`). Gibt zurück, was bestätigt wurde.
-    pub async fn cs_auto(&self, picks: &[i64], bans: &[i64], last: bool) -> Value {
+    /// (Ablauf in `draft.rs`). Gibt zurück, was bestätigt wurde, oder `off`, wenn Auto pick aussetzt,
+    /// weil du nicht deine Hauptrolle hast. `main` gilt nur, wenn die Lobby sie nicht nennt.
+    pub async fn cs_auto(&self, picks: &[i64], bans: &[i64], last: bool, main: &str) -> Value {
         let Some(s) = self.call("/lol-champ-select/v1/session").await else { return Value::Null };
+        let mut off = Value::Null;
+        let mut picks = picks;
+        if !picks.is_empty() {
+            let l = self.lobby().await;
+            if let Some(pos) = crate::draft::off_role(&s, l["pos"][0].as_str().filter(|p| !p.is_empty()).unwrap_or(main)) {
+                off = json!({ "kind": "off", "pos": pos });
+                picks = &[];
+            }
+        }
         let pickable: Vec<i64> = match crate::draft::my_turn(&s) {
             Some(a) if a["type"] == "pick" && !picks.is_empty() => {
                 self.call("/lol-champ-select/v1/pickable-champion-ids").await.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
@@ -136,11 +146,19 @@ impl Lcu {
             _ => Vec::new(),
         };
         let step = DRAFT.lock().unwrap().get_or_insert_default().step(&s, picks, bans, last, &pickable, now_ms());
-        let Some(st) = step else { return Value::Null };
+        let Some(st) = step else { return off };
         let body = if st.lock { json!({ "championId": st.champ, "completed": true }) } else { json!({ "championId": st.champ }) };
         let ok = self.req(Method::PATCH, &format!("/lol-champ-select/v1/session/actions/{}", st.action), Some(&body)).await.is_some();
         DRAFT.lock().unwrap().get_or_insert_default().result(&st, ok, now_ms());
-        if ok && st.lock { json!({ "kind": if st.ban { "ban" } else { "pick" }, "champ": st.champ }) } else { Value::Null }
+        if ok && st.lock { json!({ "kind": if st.ban { "ban" } else { "pick" }, "champ": st.champ }) } else { off }
+    }
+
+    /// Wahl vom Handy: Champion zeigen (hover) oder mit `lock` bestätigen.
+    pub async fn phone_champ(&self, champ: i64, kind: &str, lock: bool) -> R<()> {
+        let s = self.call("/lol-champ-select/v1/session").await.ok_or("no_client")?;
+        let id = crate::draft::phone_action(&s, kind, lock).ok_or("turn")?;
+        let body = if lock { json!({ "championId": champ, "completed": true }) } else { json!({ "championId": champ }) };
+        self.req(Method::PATCH, &format!("/lol-champ-select/v1/session/actions/{id}"), Some(&body)).await.map(|_| ()).ok_or_else(|| "rejected".into())
     }
 
     pub async fn accept(&self) -> bool {

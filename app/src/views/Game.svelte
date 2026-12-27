@@ -13,6 +13,7 @@
   import { mmss, pct, nf } from '../lib/fmt';
   import { meOf } from '../lib/stats';
   import { importPage, pageFrom } from '../lib/runes';
+  import { startGame } from '../lib/acc.svelte';
   import { toast } from '../lib/ui';
 
   const ROLES = ['Top', 'Jungle', 'Mid', 'Bot', 'Support'];
@@ -329,7 +330,7 @@
   }
   const mainRole = (R: [string, number][]) => R.reduce((a, b) => (b[1] > a[1] ? b : a));
 
-  const start = () => { api.clientStart(); S.game = { phase: 'Starting' }; };
+  const start = () => startGame('lol');
 
   /* Match found: Riot gibt 10 Sekunden */
   let fAt = $state(0);

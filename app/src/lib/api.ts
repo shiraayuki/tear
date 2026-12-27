@@ -58,6 +58,9 @@ export type Static = {
   runes: Record<string, [string, string]>;
 };
 
+/** Steuerung vom Handy. host fehlt ohne Netzwerk, qr ist ein fertiges SVG aus Rust */
+export type Phone = { on: boolean; host?: string; qr?: string };
+
 export const api = {
   platforms: () => invoke<[string, string][]>('platforms'),
   lookup: (name: string, tag: string, platform: string) => invoke<string>('lookup', { name, tag, platform }),
@@ -72,11 +75,11 @@ export const api = {
   ready: () => invoke<number>('app_ready'),
   accounts: () => invoke<Account[]>('accounts'),
   rcState: () => invoke<RcState>('rc_state'),
-  addBegin: () => invoke<RcState>('account_add_begin'),
+  addBegin: (game: string) => invoke<RcState>('account_add_begin', { game }),
   addSave: () => invoke<RcState>('account_add_save'),
   remove: (puuid: string) => invoke('account_remove', { puuid }),
   reorder: (ids: string[]) => invoke('account_reorder', { ids }),
-  switchTo: (puuid: string) => invoke('account_switch', { puuid }),
+  switchTo: (puuid: string, game: string) => invoke('account_switch', { puuid, game }),
   recordLp: (puuid: string, platform: string) => invoke('record_lp', { puuid, platform }).catch(() => {}),
   game: () => invoke<GameState>('game_state'),
   accept: () => invoke<boolean>('ready_accept'),
@@ -84,7 +87,8 @@ export const api = {
   queueStart: (queue: number, pos: string[]) => invoke('queue_start', { queue, pos }),
   queueStop: () => invoke<boolean>('queue_stop'),
   dodge: () => invoke<boolean>('cs_dodge'),
-  csAuto: (picks: number[], bans: number[], last: boolean) => invoke<{ kind: string; champ: number } | null>('cs_auto', { picks, bans, last }),
+  /** kind „off“: Auto pick setzt aus, weil du nicht deine Hauptrolle (main) hast */
+  csAuto: (picks: number[], bans: number[], last: boolean, main: string) => invoke<{ kind: 'pick' | 'ban'; champ: number } | { kind: 'off'; pos: string } | null>('cs_auto', { picks, bans, last, main }),
   importRunes: (name: string, styles: number[], perks: number[]) => invoke('import_runes', { name, styles, perks }),
   copySettings: (targets: string[], what: string[]) => invoke('copy_settings', { targets, what }),
   copyCancel: (targets: string[]) => invoke('copy_cancel', { targets }),
@@ -96,7 +100,10 @@ export const api = {
   counters: (list: string) => invoke<Record<string, Counter>>('counters', { list }),
   livePlayer: (puuid: string, platform: string, champ: number, deep: boolean) => invoke<LiveStats>('live_player', { puuid, platform, champ, deep }),
   liveClient: () => invoke<LiveClient>('live_client'),
-  clientStart: () => invoke<boolean>('client_start'),
+  clientStart: (game: string) => invoke<boolean>('client_start', { game }),
+  games: () => invoke<{ have: string[]; run: string[] }>('games'),
+  phone: () => invoke<Phone>('phone_state'),
+  phoneSet: (on: boolean, fresh = false) => invoke<Phone>('phone_set', { on, fresh }),
   clientPath: () => invoke<string | null>('client_path'),
   trayUpdate: (keep: boolean) => invoke('tray_update', { keep }),
   metric: (name: string, ms: number) => invoke('metric', { name, ms }).catch(() => {}),

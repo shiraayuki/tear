@@ -3,7 +3,7 @@
   import { getVersion } from '@tauri-apps/api/app';
   import { S, PERSONAL } from '../lib/store.svelte';
   import AutoOpts from '../lib/AutoOpts.svelte';
-  import { api } from '../lib/api';
+  import { api, type Phone } from '../lib/api';
   import { checkUpdate } from '../lib/update';
   import { toast } from '../lib/ui';
 
@@ -11,8 +11,13 @@
   let auto = $state(false);
   let path = $state<string | null>(null);
   let checking = $state(false);
+  let phone = $state<Phone>({ on: false });
+  async function setPhone(on: boolean, fresh = false) {
+    try { phone = await api.phoneSet(on, fresh); if (fresh) toast('New code. Old ones stopped working'); } catch { toast('Could not start phone control'); }
+  }
 
   onMount(async () => {
+    api.phone().then((p) => { if (p) phone = p; }).catch(() => {});
     version = await getVersion();
     path = await api.clientPath().catch(() => null);
     auto = await import('@tauri-apps/plugin-autostart').then((a) => a.isEnabled()).catch(() => false);
@@ -48,6 +53,10 @@
       </section>
       <section class="card" aria-label="Game"><h2>Game</h2>
         <div class="opt"><div style="min-width:0"><b>Riot Client</b><small class="cut" style="display:block">{path ?? 'Not found'}</small></div><button class="btn sm" onclick={find}>Find again</button></div>
+      </section>
+      <section class="card" aria-label="Phone"><h2>Phone</h2>
+        <div class="opt"><div><b id="o-phone">Phone control</b></div><button class="sw" role="switch" aria-checked={phone.on} aria-labelledby="o-phone" onclick={() => setPhone(!phone.on)}></button></div>
+        {#if phone.on}<div class="opt phq">{#if phone.qr}<div class="qr" role="img" aria-label="QR code for your phone">{@html phone.qr}</div>{/if}<div><b>{phone.host ? 'Scan with your phone' : 'No network'}</b><small>{phone.host ? 'Same Wi-Fi as this PC' : 'Connect this PC to your Wi-Fi'}</small>{#if phone.host}<button class="btn sm" onclick={() => setPhone(true, true)}>New code</button>{:else}<button class="btn sm" onclick={() => api.phone().then((p) => (phone = p))}>Try again</button>{/if}</div></div>{/if}
       </section>
     </div>
     <div class="grid">

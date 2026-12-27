@@ -2,7 +2,7 @@
 //! und der LP-Verlauf, den Tear selbst aufzeichnet (Riot liefert keinen).
 
 use crate::riot::{platform, Prio};
-use crate::riotclient::{self, RiotClient};
+use crate::riotclient::{self, Game, RiotClient};
 use crate::service::{now_ms, Service};
 use crate::{secret, slim};
 use serde_json::{json, Value};
@@ -13,6 +13,12 @@ type R<T> = Result<T, String>;
 
 /// League wird gerade im Hintergrund gestartet (nach einem Wechsel).
 pub static LAUNCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Nur ein Vorgang an der Sitzungsdatei gleichzeitig (Wechsel, neuer Login, Auffrischen).
+static SESSION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// So viele Abfragen (alle 500 ms) ohne Anmeldung in Folge heißt: Riot hat die Sitzung abgelehnt.
+const REJECTED: u8 = 4;
 
 const TIERS: [&str; 10] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 
@@ -154,28 +160,54 @@ impl Service {
     }
 
     /// Sitzung des eingeloggten, gespeicherten Accounts auffrischen (Riot erneuert sie laufend).
-    async fn keep_session(&self, rc: &RiotClient) {
-        if let Ok(st) = self.rc_state(rc).await {
-            if let (Some(cur), true) = (st["puuid"].as_str(), st["saved"] == true && riotclient::has_saved_login()) {
-                if let Some(b) = riotclient::read_session().and_then(|b| secret::protect(&b)) {
-                    self.db.set_account_session(cur, &b);
-                }
-            }
+    async fn keep_session(&self, rc: &RiotClient) -> bool {
+        if !riotclient::has_saved_login() {
+            return false;
+        }
+        let Ok(st) = self.rc_state(rc).await else { return false };
+        let (Some(cur), true) = (st["puuid"].as_str(), st["saved"] == true) else { return false };
+        let Some(raw) = riotclient::read_session() else { return false };
+        if !rc.owns(&raw).await {
+            return false;
+        }
+        let Some(b) = secret::protect(&raw) else { return false };
+        let expired = self.db.accounts().iter().any(|a| a["puuid"] == cur && a["expired"] == true);
+        self.db.set_account_session(cur, &b);
+        if expired {
+            let _ = self.app.emit("accounts-changed", ());
+        }
+        true
+    }
+
+    /// Im Hintergrund: hat der Riot Client seine Sitzung erneuert oder hat sich jemand direkt dort
+    /// eingeloggt, die gespeicherte Kopie nachziehen. Sonst wäre sie beim nächsten Wechsel ungültig.
+    pub async fn keep_fresh(&self, rc: &RiotClient) {
+        static DONE: std::sync::Mutex<Option<std::time::SystemTime>> = std::sync::Mutex::new(None);
+        let Ok(_busy) = SESSION.try_lock() else { return };
+        let Some(t) = riotclient::session_time() else { return };
+        // Frisch geschriebene Datei kurz liegen lassen, der Client ist dann vielleicht noch mitten im Login
+        if *DONE.lock().unwrap() == Some(t) || t.elapsed().is_ok_and(|e| e < Duration::from_secs(5)) || !riotclient::running() {
+            return;
+        }
+        if self.keep_session(rc).await {
+            *DONE.lock().unwrap() = Some(t);
         }
     }
 
     /// „Add account“: Riot Client mit leerer Anmeldung starten, damit sich der neue Account einloggen kann.
     /// Nicht abmelden: das würde die gespeicherte Sitzung des bisherigen Accounts ungültig machen.
-    pub async fn add_begin(&self, rc: &RiotClient) -> R<Value> {
+    pub async fn add_begin(&self, rc: &RiotClient, game: &Game) -> R<Value> {
+        let _busy = SESSION.lock().await;
         self.backup_session();
         let st = self.rc_state(rc).await?;
         if st["puuid"].is_string() {
             self.keep_session(rc).await;
-            riotclient::close_all().await;
         }
+        // Auch einen abgemeldeten Client neu starten: er läuft oft nur im Hintergrund, ohne Login-Fenster
+        riotclient::close_all().await;
         riotclient::clear_session();
-        if !riotclient::running() {
-            riotclient::start();
+        if !riotclient::start(game) {
+            return Err("start".into());
         }
         Ok(st)
     }
@@ -187,7 +219,11 @@ impl Service {
         if st["persist"] != true || !riotclient::has_saved_login() {
             return Err("no_persist".into());
         }
-        let sess = riotclient::read_session().and_then(|b| secret::protect(&b)).ok_or("no_session")?;
+        let raw = riotclient::read_session().ok_or("no_session")?;
+        if !rc.owns(&raw).await {
+            return Err("no_persist".into());
+        }
+        let sess = secret::protect(&raw).ok_or("no_session")?;
         let code = st["platform"].as_str().unwrap_or("euw1").to_string();
         self.db.save_account(&puuid, &code, st["name"].as_str().unwrap_or_default(), st["tag"].as_str().unwrap_or_default(), Some(&sess), now_ms());
         if self.has_riot() {
@@ -203,7 +239,8 @@ impl Service {
 
     /// Wechsel: Sitzung des aktiven Accounts sichern, Clients schließen, Sitzung des Ziels
     /// zurücklegen, Riot Client starten. Meldet die Schritte als Event "switch-step".
-    pub async fn switch(&self, rc: &RiotClient, puuid: &str) -> R<()> {
+    pub async fn switch(&self, rc: &RiotClient, puuid: &str, game: &'static Game) -> R<()> {
+        let _busy = SESSION.lock().await;
         let target = self.db.accounts().into_iter().find(|a| a["puuid"] == puuid).ok_or("unknown")?;
         let sess = self.db.account_session(puuid).and_then(|b| secret::unprotect(&b)).ok_or("expired")?;
         self.backup_session();
@@ -217,20 +254,34 @@ impl Service {
         step(1);
         riotclient::write_session(&sess).map_err(|_| "write")?;
         step(2);
-        if !riotclient::start() {
+        if !riotclient::start(game) {
             return Err("start".into());
         }
-        // Warten, bis der Client eingeloggt ist. Bleibt er abgemeldet, ist die Sitzung abgelaufen.
-        for i in 0..90 {
+        // Warten, bis der Client eingeloggt ist. Lehnt Riot die Sitzung ab (zum Beispiel, weil man sich
+        // im Riot Client abgemeldet hat), löscht der Client sie sofort aus seiner Datei.
+        let mut gone = 0;
+        for _ in 0..90 {
             tokio::time::sleep(Duration::from_millis(500)).await;
             if let Some(cur) = rc.current().await {
                 let ok = cur["name"].as_str().map(str::to_lowercase) == target["name"].as_str().map(str::to_lowercase);
                 if ok {
                     self.db.set_expired(puuid, false);
+                    if game.id != "lol" {
+                        tauri::async_runtime::spawn(async move {
+                            let Some(rc) = RiotClient::new() else { return };
+                            for _ in 0..15 {
+                                if rc.running_games().await.contains(&game.id) || rc.launch(game).await {
+                                    break;
+                                }
+                                tokio::time::sleep(Duration::from_secs(3)).await;
+                            }
+                        });
+                        return Ok(());
+                    }
                     // League im Hintergrund starten, bis der Client da ist (der Riot Client nimmt den
                     // Befehl erst nach dem Login an). Der Wechsel selbst ist hier schon fertig.
                     LAUNCHING.store(true, std::sync::atomic::Ordering::Relaxed);
-                    tauri::async_runtime::spawn(async {
+                    tauri::async_runtime::spawn(async move {
                         let Some(rc) = RiotClient::new() else { return LAUNCHING.store(false, std::sync::atomic::Ordering::Relaxed) };
                         for _ in 0..15 {
                             if crate::lcu::running() {
@@ -239,16 +290,21 @@ impl Service {
                                 riotclient::close_window();
                                 break;
                             }
-                            rc.launch_league().await;
+                            rc.launch(game).await;
                             tokio::time::sleep(Duration::from_secs(3)).await;
                         }
                         LAUNCHING.store(false, std::sync::atomic::Ordering::Relaxed);
                     });
                     return Ok(());
                 }
-            } else if i > 40 && riotclient::running() && !riotclient::has_saved_login() {
-                self.db.set_expired(puuid, true);
-                return Err("expired".into());
+            } else if riotclient::running() && !riotclient::has_saved_login() {
+                gone += 1;
+                if gone >= REJECTED {
+                    self.db.set_expired(puuid, true);
+                    return Err("expired".into());
+                }
+            } else {
+                gone = 0;
             }
         }
         Err("timeout".into())

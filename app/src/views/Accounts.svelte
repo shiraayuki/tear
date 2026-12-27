@@ -156,7 +156,7 @@
 <svelte:window onclick={(e) => { if (more && !(e.target as Element).closest('#more,[data-more]')) more = null; }} onresize={() => (more = null)} />
 
 {#if !S.accounts.length}
-  <div class="page"><div class="stage"><div class="fm"><div style="display:grid;place-items:center;margin-bottom:18px;transform:scale(2)">{@html LOGO}</div><h2>All your accounts in one place</h2><div class="go"><button class="btn pri lg" onclick={addAccount}>{@html ic('plus')}Add account</button></div></div></div></div>
+  <div class="page"><div class="stage"><div class="fm"><div style="display:grid;place-items:center;margin-bottom:18px;transform:scale(2)">{@html LOGO}</div><h2>All your accounts in one place</h2><div class="go"><button class="btn pri lg" onclick={() => addAccount()}>{@html ic('plus')}Add account</button></div></div></div></div>
 {:else if looked}
   {@const r = rank(solo(looked))}
   <div class="page"><h1 class="sr">Accounts</h1>
@@ -188,7 +188,7 @@
             <button class="ib" data-more aria-haspopup="menu" aria-expanded={more?.a === a} aria-label="More for {rid(a)}" onclick={(e) => openMore(a, e)}>{@html ic('dots')}</button>
           </div>
         {/each}
-        <button class="addr" onclick={addAccount}>{@html ic('plus')}Add account</button>
+        <button class="addr" onclick={() => addAccount()}>{@html ic('plus')}Add account</button>
       </div>
     </section>
 

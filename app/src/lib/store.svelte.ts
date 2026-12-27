@@ -22,7 +22,7 @@ export const S = $state({
     update: saved.update ?? true, accept: saved.accept ?? false, login: saved.login ?? false,
     autoPick: saved.autoPick ?? false, autoBan: saved.autoBan ?? false, picks: saved.picks ?? [0, 0, 0], bans: saved.bans ?? [0, 0, 0],
     last: saved.last ?? false, runes: saved.runes ?? false,
-    queue: saved.queue ?? 420, pos: saved.pos ?? ['MIDDLE', 'JUNGLE'],
+    game: saved.game ?? 'lol', queue: saved.queue ?? 420, pos: saved.pos ?? ['MIDDLE', 'JUNGLE'],
   } as Opt,
   /** Eigene Accounts in der gespeicherten Reihenfolge */
   accounts: [] as Account[],
@@ -30,6 +30,8 @@ export const S = $state({
   look: '' as string,
   /** Zustand des League-Clients */
   game: { phase: 'Closed' } as GameState,
+  /** Installierte und laufende Spiele: lol, tft, val */
+  games: { have: [] as string[], run: [] as string[] },
   /** Champion, für den in diesem Draft schon Runen importiert wurden */
   runesFor: 0,
   /** Wechsel läuft: Schritt 0–2 */
@@ -52,6 +54,8 @@ export type Opt = {
   autoPick: boolean; autoBan: boolean; picks: number[]; bans: number[];
   /** Erst kurz vor Ablauf der Zeit bestätigen. Runen kurz vor Spielstart importieren */
   last: boolean; runes: boolean;
+  /** Zuletzt gewähltes Spiel, startet auch nach einem Account-Wechsel */
+  game: string;
   /** Zuletzt gewählte Queue und Rollen für die Suche */
   queue: number; pos: string[];
 };

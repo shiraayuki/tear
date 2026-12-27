@@ -5,13 +5,14 @@
   import { S, NAV, route, go, saveOpt, navOf, accOf, off, DEV, PERSONAL } from './lib/store.svelte';
   import { api, type GameState } from './lib/api';
   import { autoRunes } from './lib/runes';
-  import { D, loadAccounts, switchTo, addAccount, isActive } from './lib/acc.svelte';
+  import { D, GAMES, loadAccounts, loadGames, startGame, switchTo, addAccount, isActive } from './lib/acc.svelte';
+  import Seg from './lib/Seg.svelte';
   import { checkUpdate, installUpdate } from './lib/update';
   import { toast } from './lib/ui';
   import { sg } from './lib/fmt';
   import Dlg from './views/Dlg.svelte';
   import { ic } from './lib/icons';
-  import { av, rank, champName, champKey, LOGO } from './lib/parts';
+  import { av, rank, champName, champKey, LOGO, ROLE_OF } from './lib/parts';
   import { initTips, wall, hideTip, reduced } from './lib/ui';
   import Accounts from './views/Accounts.svelte';
   import Game from './views/Game.svelte';
@@ -91,6 +92,7 @@
 
   // Eigener Account: beim Start und alle 10 s aus dem League-Client
   async function checkMe() {
+    loadGames();
     const m = await api.me().catch(() => null);
     if (m?.puuid !== S.me?.puuid || m?.live !== S.me?.live) { S.me = m; loadAccounts(); }
   }
@@ -109,12 +111,13 @@
       if (was !== g.phase) onPhase(was, g.phase);
       // Auto accept nur in eigenen Builds, bis Riot zustimmt
       if (PERSONAL && S.opt.accept && g.phase === 'ReadyCheck' && g.rc !== 'Accepted' && accepted !== String(g.inq)) { accepted = String(g.inq); api.accept(); }
-      if (g.phase !== 'ChampSelect') S.runesFor = runesTried = 0;
+      if (g.phase !== 'ChampSelect') { S.runesFor = runesTried = 0; offSaid = false; }
       else if (PERSONAL) {
         // Auto pick und Auto ban: Tear wählt nur, wenn deine Aktion gerade dran ist. Warten, damit sich zwei Durchläufe nicht überholen
         if (S.opt.autoPick || S.opt.autoBan) {
-          const r = await api.csAuto(S.opt.autoPick ? S.opt.picks.filter(Boolean) : [], S.opt.autoBan ? S.opt.bans.filter(Boolean) : [], S.opt.last).catch(() => null);
-          if (r) toast(`${r.kind === 'ban' ? 'Banned' : 'Picked'} ${champName(r.champ)}`);
+          const r = await api.csAuto(S.opt.autoPick ? S.opt.picks.filter(Boolean) : [], S.opt.autoBan ? S.opt.bans.filter(Boolean) : [], S.opt.last, S.opt.pos[0]).catch(() => null);
+          if (r?.kind === 'off') { if (!offSaid) { offSaid = true; toast(`Auto pick is off: you got ${ROLE_OF[r.pos.toUpperCase()] ?? r.pos}`); } }
+          else if (r) toast(`${r.kind === 'ban' ? 'Banned' : 'Picked'} ${champName(r.champ)}`);
         }
         checkRunes(g);
       }
@@ -123,6 +126,8 @@
   }
   /** Auto runes: in den letzten Sekunden vor dem Spielstart, wenn kein Tausch mehr zu erwarten ist */
   let runesTried = 0;
+  /** Hinweis „Auto pick is off“ nur einmal je Draft */
+  let offSaid = false;
   function checkRunes(g: GameState) {
     const cs = g.cs, me = cs?.my.find((p) => p.cell === cs.me), c = me?.champ ?? 0;
     if (!S.opt.runes || !(S.caps.riot || S.caps.server) || !cs || !c || cs.tphase !== 'FINALIZATION' || cs.left > 5 || S.runesFor === c || runesTried === c) return;
@@ -159,6 +164,9 @@
   /* ---------- Account-Menü in der Titelleiste ---------- */
   let qBtn = $state<HTMLElement>();
   const qPos = $derived(quick && qBtn ? qBtn.getBoundingClientRect() : null);
+  /** Spiele zum Wechseln in der Titelleiste, markiert ist das laufende */
+  const games = $derived(GAMES.filter(([g]) => S.games.have.includes(g)));
+  const playing = $derived(S.games.run.find((g) => g !== 'lol') ?? (S.game.phase !== 'Closed' ? 'lol' : ''));
   const live = $derived(!['Closed', 'Starting'].includes(S.game.phase));
   const busy = $derived(['Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(S.game.phase));
   const meAcc = $derived(S.me ? accOf(S.me.puuid) : undefined);
@@ -180,7 +188,7 @@
     checkMe();
     loadAccounts().then(() => {
       // Auto login nur in der Entwicklung, bis Riot zustimmt: Riot Client mit dem letzten Account starten
-      if (PERSONAL && S.opt.login && S.accounts.length) api.game().then((g) => { if (g.phase === 'Closed') api.clientStart(); });
+      if (PERSONAL && S.opt.login && S.accounts.length) Promise.all([api.game(), api.games()]).then(([g, l]) => { if (g.phase === 'Closed' && !l.run.length) api.clientStart(l.have.includes(S.opt.game) ? S.opt.game : 'lol'); }).catch(() => {});
     });
     pollGame();
     const meT = setInterval(checkMe, 10_000);
@@ -224,14 +232,15 @@
       {:else if S.accounts.length}
         <button class="acct" bind:this={qBtn} aria-haspopup="menu" aria-expanded={quick} onclick={() => (quick = !quick)}><span class="avw">{@html av(0, 'T', 38)}<i class="st"></i></span><span class="sp"><span class="nm">Accounts</span><small>League is closed</small></span>{@html ic('up')}</button>
       {:else}
-        <button class="acct" onclick={addAccount}><span class="avw" style="width:34px;height:34px;display:grid;place-items:center">{@html ic('plus')}</span><span class="sp"><span class="nm">Add account</span></span></button>
+        <button class="acct" onclick={() => addAccount()}><span class="avw" style="width:34px;height:34px;display:grid;place-items:center">{@html ic('plus')}</span><span class="sp"><span class="nm">Add account</span></span></button>
       {/if}
     </div>
   </aside>
   <div id="main"><div id="aura" aria-hidden="true"><i></i><i></i><i></i></div>
     <header id="top" class={{ scrolled }} data-tauri-drag-region>
       {#if S.caps.riot}<button class="sbtn" onclick={() => (S.palette = true)}>{@html ic('search')}<span>Search players, champions, pages</span><kbd>Ctrl</kbd><kbd>K</kbd></button>{/if}
-      {#if S.accounts.length && S.game.phase === 'Closed'}<button class="btn sm" onclick={() => { api.clientStart(); S.game = { phase: 'Starting' }; }}>{@html ic('power')}Start client</button>
+      {#if S.accounts.length && games.length > 1}<Seg opts={games} cur={playing} label="Game" pick={(g) => startGame(g)} />{/if}
+      {#if S.accounts.length && games.length < 2 && S.game.phase === 'Closed'}<button class="btn sm" onclick={() => startGame('lol')}>{@html ic('power')}Start client</button>
       {:else if S.game.phase === 'Starting'}<span class="tag" role="status"><span class="spin"></span>Starting</span>{/if}
       {#if S.update}<button class="btn sm pri" onclick={installUpdate}>{@html ic('down')}Update to {S.update}</button>{/if}
       <div class="wc" role="group" aria-label="Window">

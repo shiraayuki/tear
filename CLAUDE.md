@@ -17,7 +17,8 @@ Mit dem User auf Deutsch sprechen, kurz und ohne Fachjargon. Oberfläche der App
 
 - Mockup, Mockup 2 und Website sind fertig. Die App hat seit 26.12.2026 das Aussehen von Mockup 2. Die App in `app/` (Rust, Tauri 2, Svelte, SQLite) hat alle fünf Schritte gebaut. Wechsel, Hinzufügen und Live-Spiel sind noch nicht mit echtem Login und Spiel getestet.
 - CSS der App: `m2.css` ist eine Kopie des `<style>`-Blocks aus `mockup2/index.html` (bei Änderungen mitziehen). `legacy.css` enthält die alten Regeln für Profile, Match-Details, Gold und Search, alle unter `.lg`, weil diese Seiten ihr altes Markup behalten haben. Eigene Ergänzungen nur in `app.css`. `mockup.css` wird nicht mehr geladen.
-- Live-Spiel ohne League ansehen: in `app/` `npm run dev`, dann `http://localhost:1420/?sim=live#game` (auch `closed`, `idle`, `queue`, `found`, `pick`, `draft`, mit `&public` ohne Riot-Schlüssel). Testdaten in `app/src/dev/sim.ts`, nicht im fertigen Build.
+- Live-Spiel ohne League ansehen: in `app/` `npm run dev`, dann `http://localhost:1420/?sim=live#game` (auch `closed`, `idle`, `queue`, `found`, `pick`, `draft`, mit `&public` ohne Riot-Schlüssel, `&val` VALORANT läuft, `&off` Auto pick setzt aus). Testdaten in `app/src/dev/sim.ts`, nicht im fertigen Build.
+- Handy-Steuerung: `app/src-tauri/src/phone.rs` und `phone.html`. In der Entwicklung mit `TEAR_PHONE_LOCAL=1` nur auf diesem PC (keine Firewall-Frage). Noch nicht mit echtem Handy und Draft getestet.
 - `server/` ist der eigene Server für Counter und Werte aller Spieler (läuft auf dem Raspberry Pi des Users). Die App findet ihn über `TEAR_SERVER` in `.env`.
 - Riot-Zugriffe nur über das `DataSource`-Trait in `app/src-tauri/src/riot/`, damit später ein eigener Server dazwischen passt.
 - Der persönliche Riot-Schlüssel ist da (20 Anfragen pro Sekunde, 100 in 2 Minuten). Er gilt nur für den User und Tests, nicht für eine öffentliche App.

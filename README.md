@@ -14,7 +14,9 @@
 - **Rank and LP history**, recorded from the League client while you play.
 - **Copy settings** (keybinds, game, interface, sound) to your other accounts. **Auto copy** sends your main account's settings to the others on every switch.
 - **Game:** pick queue and roles and start matchmaking from Tear, accept the match there, see both teams in champion select with a team check, dodge with two clicks.
-- **Auto accept, Auto pick, Auto ban and Auto login.** Auto pick and Auto ban hover first, then lock in, on request only at the last second.
+- **Auto accept, Auto pick, Auto ban and Auto login.** Auto pick and Auto ban hover first, then lock in, on request only at the last second. Auto pick only runs when you get your first role.
+- **LoL, TFT and VALORANT:** switch between the installed games from the title bar, with the same account.
+- **Phone control** (off by default): scan a QR code in Settings and queue, accept, pick, ban or dodge from your phone, in your home network only.
 - Tray, notifications with your LP change after a game, automatic updates.
 
 <table>

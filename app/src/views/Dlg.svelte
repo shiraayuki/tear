@@ -62,6 +62,11 @@
     <h2 id="dh">{d.ingame ? 'Leave this game?' : 'Leave champion select?'}</h2>
     <p>{d.ingame ? 'This counts as AFK.' : 'This counts as a dodge and costs LP.'}</p>
     <div class="foot"><button class="btn" autofocus onclick={closeDlg}>Stay</button><button class="btn dng" onclick={() => { const id = d.to.puuid; closeDlg(); switchTo(id, true); }}>Switch</button></div>
+  {:else if D.d?.k === 'close'}
+    {@const d = D.d}
+    <h2 id="dh">Close {d.game}?</h2>
+    <p>It is still running. Leaving a match counts as AFK.</p>
+    <div class="foot"><button class="btn" autofocus onclick={closeDlg}>Stay</button><button class="btn dng" onclick={() => { const go = d.go; closeDlg(); go(); }}>Close it</button></div>
   {:else if D.d?.k === 'wait'}
     <h2 id="dh">{D.d.relog ? `Log in as ${D.d.relog.name}` : 'Log in to the Riot Client'}</h2>
     <p>{D.d.hint ?? 'Tick “Stay signed in”.'}</p>

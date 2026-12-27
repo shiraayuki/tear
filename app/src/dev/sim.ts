@@ -1,6 +1,6 @@
 // Nur Entwicklung: simuliertes Spiel im Browser, ohne League und ohne Riot-Daten. Alles erfunden.
 // npm run dev, dann http://localhost:1420/?sim=live#game 
-// Andere Zustände: sim=closed, idle, queue, found, pick, draft (letzte Sekunden, danach live). &public: ohne Riot-Schlüssel, &update: neues Update
+// Andere Zustände: sim=closed, idle, queue, found, pick, draft (letzte Sekunden, danach live). &public: ohne Riot-Schlüssel, &update: neues Update, &val: VALORANT läuft, &off: Auto pick setzt aus
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
 const DD = 'https://ddragon.leagueoflegends.com';
@@ -72,6 +72,7 @@ const ACC = [['sim-2', 'Nightshift', 'EUW', 4568, 'DIAMOND', 'III', 61, 168, 144
   .map(([puuid, name, tag, icon, tier, div, lp, w, l, abs], i) => ({ puuid, platform: 'euw1', name, tag, icon, level: 412 - i * 90, expired: i === 2, login: true, ranks: tier ? [{ q: 'solo', tier, div, lp, w, l }] : [], solo: abs ? lpLine(abs as number - 140, i) : [], flex: [], lp: { a: 22, b: -19, c: 21 }, prov: null }));
 const answers: Record<string, (a: any) => unknown> = {
   'plugin:updater|check': () => (Q.has('update') ? { rid: 1, currentVersion: '0.2.0', version: '9.9.9', rawJson: {} } : null), 'plugin:updater|download': () => 2, 'plugin:updater|install': () => { console.info('update install'); return null; },
+  games: () => ({ have: ['lol', 'tft', 'val'], run: Q.has('val') ? ['val'] : [] }), client_start: () => true, cs_auto: () => (Q.has('off') ? { kind: 'off', pos: 'jungle' } : null),
   me: () => me, caps: () => ({ riot: !pub, server: !pub }), platforms: () => [['euw1', 'EUW']], accounts: () => ACC, recent: () => [], app_ready: () => 0,
   static_data: () => ({ version: ver, champs, spells, runes }), profile_cached: (a) => (a.puuid === ME_ID ? profile : null), profile_refresh: () => profile, ranks: () => ({}),
   game_state: game, counters: (a) => Object.fromEntries(a.list.split(',').map((k: string) => [k, { pos: P.find((p) => p.champ === +k.split(':')[0])?.r[2] ?? 'MIDDLE', g: 900, w: 450, vs: ['Annie', 'Galio', 'Vex', 'Lissandra', 'Malzahar', 'Orianna'].map((c, i) => [id[c], 100, 40 + i]) }])), champ_stats: () => ({ matches: 0, g: 0, runes: [{ ...ME.page, g: 10, w: 5 }], spells: [[4, 14, 10, 5]] }), import_runes: (a) => { console.info('import_runes', JSON.stringify(a)); return null; },
